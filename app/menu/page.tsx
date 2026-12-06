@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Outfit } from 'next/font/google'
-import { ArrowUpRight, Wallet, ClipboardText, FileText, TimerIcon, Calculator, ShoppingCart, Briefcase } from '@phosphor-icons/react/dist/ssr'
+import { ArrowUpRight, Wallet, ClipboardText, FileText, TimerIcon, Calculator, ShoppingCart, Briefcase, Database } from '@phosphor-icons/react/dist/ssr'
 import { Navigation } from '../components/portfolio/navigation'
 import { ScrollReveal } from '../components/portfolio/scroll-reveal'
 import styles from '../components/portfolio/portfolio.module.css'
@@ -19,6 +19,7 @@ const features = [
   { href: '/office', title: 'Office Tools', desc: 'Pekerjaan, dokumen, catatan perubahan, dan monitoring dalam satu tempat.', icon: <Briefcase size={32} aria-hidden="true" /> },
   { href: '/aplikasi-pos', title: 'Aplikasi POS', desc: 'Coba kasir, stok, dan laporan. Data tersimpan di browser, struk tersedia dalam PDF.', icon: <ShoppingCart size={32} aria-hidden="true" /> },
   { href: '/ahsp', title: 'Katalog AHSP', desc: 'Telusuri pekerjaan, komponen analisis, kalkulator, dan status rekonsiliasi.', icon: <Calculator size={32} aria-hidden="true" /> },
+  { href: '/kamus-data', title: 'Kamus Data', desc: 'Lihat tabel, kolom, dan keterangan kamus data SIPASTI dan SIPASTI PEMDA.', icon: <Database size={32} aria-hidden="true" /> },
   { href: '/fintrack', title: 'Fintrack', desc: 'Kelola dompet & transaksi. Login PIN 6 digit.', icon: <Wallet size={32} aria-hidden="true" /> },
   { href: '/paste', title: 'Paste Text', desc: 'Bagikan teks dengan kode singkat.', icon: <ClipboardText size={32} aria-hidden="true" /> },
   { href: '/nominatif', title: 'Nominatif Perjalanan Dinas', desc: 'Hitung rincian biaya sesuai aturan dan ekspor Excel.', icon: <FileText size={32} aria-hidden="true" /> },

@@ -1,0 +1,59 @@
+.page { --field: #f8f7f4; --field-line: #85878a; --error: #b32b25; }
+.backLink { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: 14px; }
+.backLink:hover { color: var(--accent); }
+.intro { padding: 36px 40px 32px; border-bottom: 1px solid var(--line); }
+.intro h1 { font-size: clamp(36px, 4vw, 52px); font-weight: 550; letter-spacing: -.045em; line-height: 1.1; }
+.intro h1 span { color: var(--accent); }
+.intro p { margin-top: 12px; color: var(--muted); }
+.meta { display: block; color: var(--muted); font: 12px/1.5 var(--font-geist-mono), monospace; }
+.intro .meta { margin-top: 8px; }
+.list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; }
+.list > li { min-width: 0; border-bottom: 1px solid var(--line); }
+.list > li:nth-child(odd) { border-right: 1px solid var(--line); }
+.item { display: grid; grid-template-columns: 36px minmax(0, 1fr) 20px; align-items: start; gap: 14px; min-height: 120px; height: 100%; padding: 20px 24px; transition: background 160ms; }
+.item:hover, .item:focus-visible { background: var(--surface); }
+.item h2 { font-size: 20px; font-weight: 500; letter-spacing: -.025em; }
+.item p { margin: 4px 0 10px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--accent); border: 1px solid var(--line); border-radius: 3px; }
+.open { color: var(--accent); transition: transform 180ms cubic-bezier(.16, 1, .3, 1); }
+div.disabled { opacity: .6; }
+.disabled:hover { background: none; }
+.item:hover .open { transform: translate(2px, -2px); }
+.logout { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--muted); font: inherit; background: none; border: 0; cursor: pointer; }
+.logout:hover { color: var(--accent); }
+.lock { border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.lockForm { padding: 40px; }
+.lockForm h2 { font-size: 24px; font-weight: 550; letter-spacing: -.03em; line-height: 1.2; }
+.lockForm > p:not(.error) { margin-top: 6px; color: var(--muted); font-size: 15px; }
+.pinRow { display: flex; align-items: stretch; gap: 12px; max-width: 460px; margin-top: 24px; }
+.pinField { position: relative; flex: 1; min-width: 0; }
+.pinField input { width: 100%; height: 64px; padding: 0 18px 10px; border: 1px solid var(--field-line); border-radius: 3px; background: var(--field); color: var(--ink); font: 500 26px/1 var(--font-geist-mono), monospace; letter-spacing: .45em; transition: border-color 160ms; }
+.pinField input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-color: var(--accent); }
+.pinField[data-invalid] input { border-color: var(--error); }
+.pinTicks { position: absolute; left: 18px; bottom: 12px; display: flex; gap: 6px; pointer-events: none; }
+.pinTicks i { width: 21px; height: 3px; border-radius: 2px; background: var(--line); transition: background 120ms; }
+.pinTicks i[data-on] { background: var(--accent); }
+.pinField[data-invalid] .pinTicks i[data-on] { background: var(--error); }
+.error { min-height: 22px; margin-top: 10px; color: var(--error); font-size: 14px; }
+.lockAside { display: flex; flex-direction: column; gap: 14px; padding: 40px 32px; border-left: 1px solid var(--line); background: var(--surface); }
+.lockAside > p { font-size: 14px; color: var(--muted); }
+.lockAside ul { display: grid; list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.lockAside li { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 17px; font-weight: 500; letter-spacing: -.015em; }
+.lockAside li svg { color: var(--muted); flex-shrink: 0; }
+.lockAside small { margin-top: auto; color: var(--muted); font-size: 13px; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.primaryButton { flex-shrink: 0; min-height: 46px; padding: 10px 24px; border: 1px solid var(--ink); border-radius: 3px; background: var(--ink); color: var(--canvas); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+@media (hover: hover) { .primaryButton:not(:disabled):hover { background: var(--accent); border-color: var(--accent); } }
+.primaryButton:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 767px) {
+  .lock { grid-template-columns: 1fr; }
+  .lockForm { padding: 28px 16px 20px; }
+  .pinRow { flex-direction: column; }
+  .primaryButton { min-height: 52px; }
+  .lockAside { padding: 24px 16px 28px; border-left: 0; border-top: 1px solid var(--line); }
+  .intro { padding: 28px 16px 24px; }
+  .list { grid-template-columns: 1fr; }
+  .list > li:nth-child(odd) { border-right: 0; }
+  .item { padding: 16px; min-height: 96px; }
+}
+@media (prefers-reduced-motion: reduce) { .pinTicks i, .pinField input { transition: none; } }
