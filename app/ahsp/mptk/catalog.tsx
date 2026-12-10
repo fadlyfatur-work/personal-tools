@@ -9,14 +9,14 @@ import styles from './catalog.module.css'
 import swiss from '../swiss-red.module.css'
 import AppearancePicker, { useAhspAppearance } from '../appearance'
 import PageSlider from '../page-slider'
+import { requestAhsp } from '@/lib/ahspRequest'
 
 const number = new Intl.NumberFormat('id-ID', { maximumSignificantDigits: 12 })
 const initialFilters = { q: '', group: '', field: '', unit: '', regulation: '', analysis: '' }
 const analysisLabels = { extracted: 'Struktur terekstrak', needs_review: 'Perlu ditinjau', unavailable: 'Analisis belum tersedia' }
 
 async function readCatalog(params: URLSearchParams, signal: AbortSignal): Promise<MptkResponse> {
-  const response = await fetch(`/api/ahsp/mptk?${params}`, { signal })
-  const body = await response.json()
+  const { response, body } = await requestAhsp(`/api/ahsp/mptk?${params}`, { signal }, 'Katalog komponen gagal dimuat.')
   if (!response.ok) throw new Error(body.error || 'Katalog komponen gagal dimuat.')
   return body
 }
@@ -36,6 +36,8 @@ export default function MptkCatalog() {
   const [detailError, setDetailError] = useState('')
   const [detailRetry, setDetailRetry] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
+  const listStart = useRef<HTMLElement>(null)
+  const scrollAfterLoad = useRef(false)
 
   useEffect(() => {
     if (!selected) return
@@ -71,7 +73,13 @@ export default function MptkCatalog() {
   const change = (key: keyof typeof filters, value: string) => {
     applyFilters({ ...filters, q: draft.q, [key]: value, ...(['regulation', 'field'].includes(key) ? { unit: '' } : {}) })
   }
-  const turnPage = (next: number) => { setLoading(true); setError(''); setSelected(null); setPage(next) }
+  const turnPage = (next: number) => { setLoading(true); setError(''); setSelected(null); setPage(next); scrollAfterLoad.current = true; listStart.current?.focus({ preventScroll: true }) }
+  // The list is replaced by a short loading line, so scroll once the next page has its full height.
+  useEffect(() => {
+    if (loading || !scrollAfterLoad.current) return
+    scrollAfterLoad.current = false
+    listStart.current?.scrollIntoView({ block: 'start' })
+  }, [loading])
   const turnDetailPage = (next: number) => { dialog.current?.querySelector('button')?.focus({ preventScroll: true }); setDetail(null); setDetailError(''); setDetailPage(next); dialog.current?.scrollTo({ top: 0 }) }
   const open = (component: MptkComponent) => {
     setSelected(component)
@@ -127,7 +135,7 @@ export default function MptkCatalog() {
         <p>Rincian Bina Marga dan arsip SIPASTI belum lengkap. Struktur terekstrak menandai hasil pemeriksaan ekstraksi, bukan pengesahan teknis. Koefisien mengikuti masing-masing pekerjaan dan basis analisis. Harga dasar serta kebutuhan total proyek belum termasuk.</p>
       </details>
 
-      <section className={styles.results} data-ahsp-panel data-ahsp-results aria-label="Daftar komponen" aria-busy={loading}>
+      <section ref={listStart} tabIndex={-1} className={styles.results} data-ahsp-panel data-ahsp-results aria-label="Daftar komponen" aria-busy={loading}>
         <div className={base.listHeading}><h2>Komponen MPTK</h2><span role="status">{loading ? 'Memuat komponen…' : error ? 'Katalog belum tersedia' : `${number.format(data?.total ?? 0)} komponen`}</span></div>
         {error ? <div className={base.notice} role="alert"><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(''); setRetry(n => n + 1) }}>Coba lagi</button></div>
           : loading ? <p className={base.empty}>Memuat katalog komponen…</p>

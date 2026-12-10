@@ -50,7 +50,7 @@ assert.equal(calculateAhsp(dynamic, { ...input, prices: { a: 1000 }, coefficient
 assert.equal(calculateAhsp(dynamic, { ...input, prices: { a: 1000 }, coefficients: { a: .5 } }).total, 11000)
 assert.equal(parseAhspNumber('125000,50'), 125000.5)
 assert.equal(parseAhspNumber('0'), 0)
-for (const n of ['', '1.000,5', '-2', 'Infinity', '1e5', '1,2,3']) assert.equal(parseAhspNumber(n), null)
+for (const n of ['', '1.500', '-2', 'Infinity', '1e5', '1,2,3']) assert.equal(parseAhspNumber(n), null)
 
 const smkk = { ...item, overhead_min: 0, overhead_max: 0, components: [{ id: 'smkk', group: 'smkk', name: 'Helm', coefficient: 1 }] }
 assert.equal(calculateAhsp(smkk, { volume: 5, overhead: 0, prices: { smkk: 50000 }, coefficients: {} }).total, 250000, 'SMKK is quantity multiplied by a project-specific unit cost')

@@ -17,7 +17,7 @@
 .coefficientSample { display:flex; flex-direction:column; gap:3px; }
 .coefficientSample strong { font-weight:600; font-variant-numeric:tabular-nums; }
 .coefficientSample strong>span { font-weight:400; }
-.coefficients small { color:var(--muted); font-size:.75rem; }
+.coefficients small { color:var(--muted); font-size:.8125rem; }
 .identity>span,.identity>small,.count>span,.count>small { font-size:.8125rem; color:var(--muted); }
 .count { flex-shrink:0; text-align:right; }
 .count .disclosure { color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
@@ -29,7 +29,7 @@
 .usages>li { border-bottom:1px solid var(--line); padding:20px 0; overflow-wrap:anywhere; }
 .usages p { color:var(--muted); font-size:.8125rem; margin-top:6px !important; }
 .usages dl { display:flex; flex-wrap:wrap; gap:16px 32px; margin:12px 0; }
-.usages dt { color:var(--muted); font-size:.75rem; }
+.usages dt { color:var(--muted); font-size:.8125rem; }
 .usages dd { margin:2px 0 0; font-variant-numeric:tabular-nums; }
 .usages .warning { color:var(--warning); }
 .usages .status { color:var(--ink); }

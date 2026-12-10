@@ -4,7 +4,7 @@ Halaman `/kamus-data` dikunci PIN. Setelah PIN benar, sesi berlaku 8 jam (cookie
 
 ## File kamus
 
-File HTML beserta asetnya diletakkan apa adanya di `kamus-data-files/<folder>/` (di luar `public/`, jadi tidak bisa dibuka tanpa PIN). File disajikan lewat `/kamus-data/files/<folder>/<file>` yang memeriksa sesi dulu.
+File HTML beserta asetnya diletakkan apa adanya di `kamus-data-files/<folder>/` (di luar `public/`, jadi tidak bisa dibuka tanpa PIN). File disajikan lewat `/kamus-data/files/<folder>/<file>` yang memeriksa sesi dulu. Saat menyajikan file `.html`, route ini menyisipkan tombol "Menu aplikasi" (pojok kanan bawah, kembali ke `/menu`) sebelum `</body>`, jadi file sumber tidak perlu diedit.
 
 - `sipasti/index.html` + folder `erd/` (salinan utuh folder `kamus-data-html`)
 - `sipasti-pemda/kamus-data-gabungan.html` (satu berkas mandiri, gambar ERD sudah tertanam)

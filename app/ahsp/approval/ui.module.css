@@ -1,4 +1,4 @@
-.page { display:grid; gap:20px; }
+.page { display:grid; gap:20px; align-content:start; min-height:100dvh; background:var(--canvas); color:var(--ink); font-family:var(--font-geist-sans),Arial,sans-serif; line-height:1.55; }
 .page>header { display:flex; align-items:flex-start; gap:16px; flex-wrap:wrap; border-bottom:1px solid var(--line); padding-bottom:18px; }
 .page>header>a { min-height:44px; display:flex; align-items:center; }
 .page>header>div { flex:1 1 24rem; }
@@ -25,6 +25,8 @@
 .confirm input { min-width:18px; min-height:18px; margin:3px 0; accent-color:var(--action); }
 .actions { display:flex; flex-wrap:wrap; gap:8px; }
 .actions button:first-child { color:var(--actionInk); background:var(--action); border-color:var(--action); font-weight:650; }
+.toast { position:fixed; z-index:40; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); max-width:min(26rem,calc(100vw - 32px)); }
+.toast .success { margin:0; border:1px solid var(--control); border-left:4px solid #16803c; box-shadow:0 8px 24px #0003; }
 .error,.success { padding:12px 14px; background:var(--surface); border-left:4px solid #b42318; overflow-wrap:anywhere; }
 .success { border-color:#16803c; }
 @media(max-width:640px) { .page { padding-inline:16px; } .page>header { display:grid; grid-template-columns:1fr auto; } .page>header>div { grid-row:2; grid-column:1/-1; } }

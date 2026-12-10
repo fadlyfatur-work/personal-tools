@@ -65,6 +65,21 @@ export type AhspSearchStats = {
   terms: { term: string; exact_count: number; like_count: number }[]; match: 'like' | 'exact' | 'phrases';
 }
 export function ahspTypeLabel(type: string) { return type || 'Belum teridentifikasi' }
+const differenceKinds: Record<string, string> = { name: 'Nama pekerjaan', unit: 'Satuan pekerjaan', coefficient_difference: 'Koefisien berbeda', old_component_only: 'Komponen lama tidak ditemukan di data SIPASTI', component_multiplicity: 'Jumlah komponen sejenis berbeda' }
+// Reconciliation differences hold text, counts, or coefficient lists; show them as readable text.
+export function formatAhspDifference(difference: { kind: string; name?: string; before?: unknown; after?: unknown }) {
+  const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 10 })
+  const read = (value: unknown): string => {
+    if (value === null || value === undefined || value === '') return 'kosong'
+    if (typeof value === 'number') return number.format(value)
+    if (Array.isArray(value)) return value.length ? value.map(read).join('; ') : 'kosong'
+    if (typeof value === 'object') return Object.values(value).map(read).join(', ')
+    return String(value)
+  }
+  const title = `${differenceKinds[difference.kind] ?? 'Perbedaan lain'}${difference.name ? `: ${difference.name}` : ''}`
+  const values = [difference.before !== undefined && `Sebelumnya: ${read(difference.before)}`, difference.after !== undefined && `SIPASTI: ${read(difference.after)}`].filter(Boolean)
+  return [title, ...values].join(' · ')
+}
 export function formatAhspItemCopy(item: Pick<AhspItem, 'field' | 'code' | 'name' | 'unit' | 'regulation'>) {
   return [item.field, item.code, item.name, item.unit, item.regulation]
     .map(value => (value ?? '').replace(/[\t\r\n]+/g, ' ')).join(', ')
@@ -99,30 +114,43 @@ export function ahspPhraseSearchError(value: string): string {
   return parseAhspSearch(value, 'phrases').length < 2 ? 'Masukkan minimal 2 frasa berbeda untuk Gabungan frasa.' : ''
 }
 
-export function parseAhspNumber(value: string): number | null {
+// Indonesian notation: dot groups thousands, comma marks decimals. Money accepts only that.
+// Quantities also accept a dot decimal, except "1.500", which could mean 1,5 or 1500.
+export function parseAhspNumber(value: string, kind: 'angka' | 'rupiah' = 'angka'): number | null {
   const trimmed = value.trim()
-  if (!trimmed) return null
-  // Accept an ungrouped decimal in either notation; mixed separators are ambiguous.
-  if (!/^\d+(?:[.,]\d+)?$/.test(trimmed)) return null
-  const n = Number(trimmed.replace(',', '.'))
+  const grouped = /^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(trimmed)
+  const ambiguous = grouped && kind === 'angka' && /^\d+\.\d+$/.test(trimmed)
+  let normalized: string
+  if (grouped && !ambiguous) normalized = trimmed.replace(/\./g, '').replace(',', '.')
+  else if (/^\d+(?:,\d+)?$/.test(trimmed)) normalized = trimmed.replace(',', '.')
+  else if (kind === 'angka' && !ambiguous && /^\d+\.\d+$/.test(trimmed)) normalized = trimmed
+  else return null
+  const n = Number(normalized)
   return Number.isFinite(n) && n >= 0 ? n : null
 }
+
+export const AHSP_SMKK_UNIT_ID = 'smkk-unit'
 
 export function calculateAhsp(item: AhspItem, input: CalculationInput) {
   const errors: string[] = []
   const groups = { tenaga: 0, bahan: 0, alat: 0, smkk: 0 }
   if (!Number.isFinite(item.output_quantity) || item.output_quantity <= 0) errors.push('Basis volume pada analisis tidak valid.')
-  if (item.analysis_status !== 'extracted' || item.components.length === 0) errors.push('Analisis komponen belum lengkap atau masih perlu ditinjau.')
+  // An SMKK cost item without a breakdown is priced as one line: quantity × unit price.
+  const unitOnly = item.field === 'SMKK' && item.components.length === 0
+  const components: AhspComponent[] = unitOnly
+    ? [{ id: AHSP_SMKK_UNIT_ID, group: 'smkk', name: item.name, code: '', unit: item.unit, coefficient: 1, expression: '', sourceLine: '' }]
+    : item.components
+  if (!unitOnly && (item.analysis_status !== 'extracted' || components.length === 0)) errors.push('Analisis komponen belum lengkap atau masih perlu ditinjau.')
   if (input.volume === null || !Number.isFinite(input.volume) || input.volume <= 0) errors.push('Isi volume pekerjaan lebih dari nol.')
   if (input.overhead === null || !Number.isFinite(input.overhead) || input.overhead < 0 || input.overhead > 100) errors.push('Isi persentase biaya umum dan keuntungan antara 0 dan 100.')
   else if ((item.overhead_min !== null && input.overhead < item.overhead_min) || (item.overhead_max !== null && input.overhead > item.overhead_max)) errors.push(`Persentase sesuai tabel sumber: ${item.overhead_min ?? 0}% sampai ${item.overhead_max ?? 100}%.`)
-  const rows = item.components.map(component => {
+  const rows = components.map(component => {
     const coefficient = component.coefficient ?? input.coefficients[component.id]
     const price = input.prices[component.id]
     const validCoefficient = coefficient !== null && coefficient !== undefined && Number.isFinite(coefficient) && coefficient >= 0
     const validPrice = price !== null && price !== undefined && Number.isFinite(price) && price >= 0
     if (!validCoefficient) errors.push(`Isi koefisien ${component.name} berdasarkan rumus lampiran.`)
-    if (!validPrice) errors.push(`Isi harga dasar ${component.name}.`)
+    if (!validPrice) errors.push(unitOnly ? 'Isi harga per unit.' : `Isi harga dasar ${component.name}.`)
     const amount = validCoefficient && validPrice ? coefficient * price : null
     if (amount !== null && !Number.isFinite(amount)) errors.push(`Nilai ${component.name} terlalu besar.`)
     if (amount !== null) groups[component.group] += amount

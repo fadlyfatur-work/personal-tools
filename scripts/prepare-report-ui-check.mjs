@@ -29,11 +29,11 @@ const code=`async page => {
   failDate=true;
   await page.getByLabel('Tanggal laporan',{exact:true}).fill('2026-11-11');
   await page.getByRole('alert').filter({hasText:'Kegagalan muat uji browser'}).waitFor();
-  check(await page.getByRole('button',{name:'Edit tabel',exact:true}).count()===0,'Failed date load must never leave the previous report editable under a new date');
+  check(await page.getByRole('button',{name:'Ubah tabel',exact:true}).count()===0,'Failed date load must never leave the previous report editable under a new date');
   failDate=false;
   await page.getByLabel('Tanggal laporan',{exact:true}).fill('2026-11-10');
   await page.getByRole('heading',{name:'Monitoring 38 provinsi',exact:true}).waitFor();
-  await page.getByRole('button',{name:'Edit tabel',exact:true}).click();
+  await page.getByRole('button',{name:'Ubah tabel',exact:true}).click();
   check(await page.getByRole('checkbox').count()===228,'Six account checkboxes per province');
   await page.getByRole('button',{name:'Jawa Tengah',exact:true}).click();
   let dialog=page.getByRole('dialog');
@@ -49,7 +49,7 @@ const code=`async page => {
   await page.getByRole('button',{name:'Kembali',exact:true}).click();
   await page.getByLabel('Alasan koreksi laporan sebelumnya',{exact:true}).fill('Uji browser terisolasi tanpa perubahan database');
   await page.getByRole('button',{name:'Simpan perubahan',exact:true}).click();
-  await page.getByRole('button',{name:'Edit tabel',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Ubah tabel',exact:true}).waitFor();
   check(savedBody.document.provinces.find(p=>p.id==='jawa-tengah').packages[0].pu==='selesai','Package status must reach save payload');
   for(const width of [1440,390,320]) for(const theme of ['light','dark']){
     await page.setViewportSize({width,height:1000});
@@ -73,7 +73,7 @@ const code=`async page => {
   failDate=true;
   await page.getByLabel('Tanggal laporan',{exact:true}).fill('2026-11-11');
   await page.getByRole('alert').filter({hasText:'Kegagalan muat uji browser'}).waitFor();
-  check(await page.getByRole('button',{name:'Edit tabel',exact:true}).count()===0,'Failed date load must never leave the previous report editable under a new date');
+  check(await page.getByRole('button',{name:'Ubah tabel',exact:true}).count()===0,'Failed date load must never leave the previous report editable under a new date');
   check(errors.length===0,'Browser runtime errors: '+errors.join('; '));
   return {passed:true,checks:'38 provinces, 228 checkboxes, package draft/save, dirty-date guard, 320/390/1440 light/dark, chart, browser XLSX parser, PDF and failed-date isolation. API intercepted only in this test; live DB unchanged.'};
 }`

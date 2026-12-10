@@ -8,9 +8,9 @@ type ManualRow = { id: string; group: 'tenaga' | 'bahan' | 'alat'; name: string;
 const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 })
 
 export default function ManualAnalysis({ item }: { item: AhspItem }) {
-  const [rows, setRows] = useState<ManualRow[]>(() => item.components.filter(c => c.group !== 'smkk').map(c => ({ id: c.id, group: c.group as ManualRow['group'], name: c.name, unit: c.unit, coefficient: c.coefficient === null ? '' : String(c.coefficient), price: '' })))
+  const [rows, setRows] = useState<ManualRow[]>(() => item.components.filter(c => c.group !== 'smkk').map(c => ({ id: c.id, group: c.group as ManualRow['group'], name: c.name, unit: c.unit, coefficient: c.coefficient === null ? '' : String(c.coefficient).replace('.', ','), price: '' })))
   const sequence = useRef(1)
-  const [basis, setBasis] = useState(String(item.output_quantity))
+  const [basis, setBasis] = useState(String(item.output_quantity).replace('.', ','))
   const [volume, setVolume] = useState('1')
   const [overhead, setOverhead] = useState('')
   const [confirmed, setConfirmed] = useState(false)
@@ -19,7 +19,7 @@ export default function ManualAnalysis({ item }: { item: AhspItem }) {
   const components: AhspComponent[] = rows.map(row => ({ id: row.id, group: row.group, name: row.name, unit: row.unit, code: '', coefficient: parseAhspNumber(row.coefficient), expression: '', sourceLine: 'Input simulasi manual pengguna.' }))
   const result = calculateAhsp({ ...item, analysis_status: complete ? 'extracted' : 'needs_review', components, output_quantity: parseAhspNumber(basis) ?? 0 }, {
     volume: parseAhspNumber(volume), overhead: parseAhspNumber(overhead),
-    prices: Object.fromEntries(rows.map(r => [r.id, parseAhspNumber(r.price)])),
+    prices: Object.fromEntries(rows.map(r => [r.id, parseAhspNumber(r.price, 'rupiah')])),
     coefficients: {},
   })
   return <details className={styles.manual}>

@@ -1,5 +1,9 @@
 # Migrasi Supabase
 
+## Cache validasi MPTK
+
+Setelah `202611210002_ahsp_item_archiving.sql`, jalankan `migrations/202612080001_ahsp_mptk_cache.sql` lewat SQL Editor. Hasil akhir menampilkan `komponen_tersimpan` (jumlah baris cache; sekitar 67.700 pada data 8 Desember 2026). Perubahan item tertahan selama migrasi berjalan, pembacaan tetap bisa. Nilai komponen pada `ahsp_items` tidak diubah. Bila migrasi berikutnya mengubah `ahsp_validate_mptk_component`, `ahsp_name_key`, atau `ahsp_unit_key`, akhiri dengan `select public.ahsp_mptk_cache_rebuild();`. Langkah pembatalan ada di bagian awal berkas migrasi.
+
 ## Arsip item pekerjaan AHSP
 
 Setelah migrasi `202611210001_ahsp_analysis_approvals.sql`, jalankan `migrations/202611210002_ahsp_item_archiving.sql` lewat SQL Editor. Migrasi ini menambah penanda soft delete, daftar arsip privat, dan fungsi arsip untuk service role. PIN admin tetap memakai konfigurasi approval AHSP yang sudah ada. Jangan hapus baris sumber secara langsung.

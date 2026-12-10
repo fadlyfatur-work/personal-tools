@@ -6,12 +6,13 @@ import { Archive } from '@phosphor-icons/react'
 import type { AhspItem } from '@/lib/ahsp'
 import styles from './catalog.module.css'
 import swiss from './swiss-red.module.css'
+import { requestAhsp } from '@/lib/ahspRequest'
 
 const subscribeClient = () => () => {}
 const getClientSnapshot = () => true
 const getServerSnapshot = () => false
 
-export default function ArchiveAction({ item, theme, palette, onArchived, onCancel }: { item: AhspItem; theme: string; palette: string; onArchived: () => void; onCancel: () => void }) {
+export default function ArchiveAction({ item, theme, palette, onArchived }: { item: AhspItem; theme: string; palette: string; onArchived: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const mounted = useSyncExternalStore(subscribeClient, getClientSnapshot, getServerSnapshot)
   const [pin, setPin] = useState('')
@@ -23,15 +24,13 @@ export default function ArchiveAction({ item, theme, palette, onArchived, onCanc
     setBusy(true)
     setError('')
     try {
-      const session = await fetch('/api/ahsp/approval/session', {
+      const { response: session, body: sessionBody } = await requestAhsp('/api/ahsp/approval/session', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }),
-      })
-      const sessionBody = await session.json()
+      }, 'PIN tidak dapat diverifikasi.')
       if (!session.ok) throw new Error(sessionBody.error || 'PIN tidak dapat diverifikasi.')
-      const response = await fetch('/api/ahsp/approval/archive', {
+      const { response, body } = await requestAhsp('/api/ahsp/approval/archive', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: item.id }),
-      })
-      const body = await response.json()
+      }, 'Pengarsipan gagal.')
       if (!response.ok) throw new Error(body.error || 'Pengarsipan gagal.')
       setPin('')
       dialog.current?.close()
@@ -42,9 +41,7 @@ export default function ArchiveAction({ item, theme, palette, onArchived, onCanc
   }
 
   const cancel = () => {
-    if (busy) return
-    dialog.current?.close()
-    onCancel()
+    if (!busy) dialog.current?.close()
   }
 
   const confirmation = <dialog ref={dialog} className={`${swiss.page} ${styles.archiveDialog}`} data-theme={theme} data-palette={palette} aria-labelledby="archive-item-title" aria-describedby="archive-item-description" onClose={() => setPin('')} onCancel={event => { event.preventDefault(); cancel() }}>
@@ -66,7 +63,7 @@ export default function ArchiveAction({ item, theme, palette, onArchived, onCanc
 
   return <>
     <button type="button" className={styles.archiveAction} aria-label={`Arsipkan ${item.code || item.name}`} title="Arsipkan item pekerjaan" onClick={() => { setError(''); dialog.current?.showModal() }}>
-      <Archive size={20} aria-hidden="true" />
+      <Archive size={20} aria-hidden="true" /><span>Arsipkan</span>
     </button>
     {mounted && createPortal(confirmation, document.body)}
   </>

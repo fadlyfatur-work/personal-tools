@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Hammer, ListChecks, Trash, WarningCircle, X } from '@phosphor-icons/react'
-import { AHSP_CATALOG_REGULATIONS, AHSP_ARCHIVED_REGULATION, AHSP_ARCHIVE_NOTICE, ahspPhraseSearchError, verificationLabels, ahspVerificationStatus, calculateAhsp, parseAhspNumber, parseAhspSearch, ahspTypeLabel, formatAhspItemCopy, type AhspSearchStats, type AhspTypeCount, type AhspItem, type AhspSummary, type AhspOptions, type AhspSource } from '@/lib/ahsp'
+import { Archive, Check, Copy, Hammer, ListChecks, WarningCircle, X } from '@phosphor-icons/react'
+import { AHSP_CATALOG_REGULATIONS, AHSP_ARCHIVED_REGULATION, AHSP_ARCHIVE_NOTICE, ahspPhraseSearchError, verificationLabels, ahspVerificationStatus, calculateAhsp, parseAhspNumber, AHSP_SMKK_UNIT_ID, parseAhspSearch, ahspTypeLabel, formatAhspItemCopy, formatAhspDifference, type AhspSearchStats, type AhspTypeCount, type AhspItem, type AhspSummary, type AhspOptions, type AhspSource } from '@/lib/ahsp'
 import styles from './catalog.module.css'
 import swiss from './swiss-red.module.css'
 import AppearancePicker, { useAhspAppearance } from './appearance'
@@ -13,6 +13,8 @@ import SearchSummary from './search-summary'
 import InitialPreloader from './initial-preloader'
 import PageSlider from './page-slider'
 import ArchiveAction from './archive-action'
+import NumberInput from './number-input'
+import { requestAhsp } from '@/lib/ahspRequest'
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 5 })
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 })
@@ -57,6 +59,8 @@ export default function AhspCatalog() {
   const [volume, setVolume] = useState('1')
   const [overhead, setOverhead] = useState('')
   const [showSources, setShowSources] = useState(false)
+  const [submissionDirty, setSubmissionDirty] = useState(false)
+  const [resultOpen, setResultOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const resultsAnchor = useRef<HTMLElement>(null)
   const searchAnchor = useRef<HTMLFormElement>(null)
@@ -88,9 +92,8 @@ export default function AhspCatalog() {
           page: String(page),
           options: optionsRef.current ? '0' : '1',
         })
-        const response = await fetch(`/api/ahsp?${params}`, { signal: controller.signal })
-        const body = await response.json()
-        if (!response.ok) throw new Error(body.error)
+        const { response, body } = await requestAhsp(`/api/ahsp?${params}`, { signal: controller.signal }, 'Katalog gagal dimuat.')
+        if (!response.ok) throw new Error(body.error || 'Katalog gagal dimuat.')
         if (controller.signal.aborted) return
         setItems(body.items)
         setTotal(body.total)
@@ -110,9 +113,8 @@ export default function AhspCatalog() {
   useEffect(() => {
     if (!selected) return
     const controller = new AbortController()
-    fetch(`/api/ahsp?id=${selected.id}`, { signal: controller.signal }).then(async response => {
-      const body = await response.json()
-      if (!response.ok) throw new Error(body.error)
+    requestAhsp(`/api/ahsp?id=${selected.id}`, { signal: controller.signal }, 'Analisis gagal dimuat.').then(({ response, body }) => {
+      if (!response.ok) throw new Error(body.error || 'Analisis gagal dimuat.')
       if (!controller.signal.aborted) { setDetail(body.item); setReferenceTarget(body.reference_target ?? null); setReferenceReady(body.reference_ready === true) }
     }).catch(e => { if (!controller.signal.aborted) setDetailError(e instanceof Error ? e.message : 'Analisis gagal dimuat.') })
     if (!dialog.current?.open) dialog.current?.showModal()
@@ -133,7 +135,7 @@ export default function AhspCatalog() {
     setUseAdvanced(false)
     setDraftAdvanced(false)
   }
-  const openItem = (item: AhspSummary) => { setDetail(null); setReferenceTarget(null); setReferenceReady(false); setSourceView('analysis'); setDetailError(''); setTab('calculation'); setPrices({}); setCoefficients({}); setVolume('1'); setOverhead(''); setSubmissionOpen(false); setSelected(item) }
+  const openItem = (item: AhspSummary) => { setDetail(null); setReferenceTarget(null); setReferenceReady(false); setSourceView('analysis'); setDetailError(''); setTab('calculation'); setPrices({}); setCoefficients({}); setVolume('1'); setOverhead(''); setSubmissionOpen(false); setSubmissionDirty(false); setResultOpen(false); setSelected(item) }
   const copyText = async (text: string, label: string, id = '') => {
     try {
       await navigator.clipboard.writeText(text)
@@ -147,37 +149,34 @@ export default function AhspCatalog() {
   const copyItem = (item: AhspSummary) => {
     return copyText(formatAhspItemCopy(item), `Data ${item.code || item.name}`, item.id)
   }
+  // Buttons and dropdowns apply at once and keep the search in force; only the multi-item text and its method wait for Cari.
+  const applyChoice = (patch: Partial<typeof initialFilters>) => {
+    beginList()
+    debounceInput.current = false
+    setPage(1)
+    setFilters(current => ({ ...current, ...patch }))
+    setAppliedFilters(current => ({ ...current, ...patch }))
+  }
   const changeFilter = (key: keyof typeof filters, value: string) => {
     setSearchValidation('')
-    const next = { ...filters, [key]: value, ...(key === 'field' ? { division: '' } : {}) }
-    setFilters(next)
-    if (key === 'q' || (key === 'regulation' && !draftAdvanced && !showAdvanced)) {
+    if (key === 'multiple' || key === 'match') {
+      setFilters(current => ({ ...current, [key]: value }))
+      setDraftAdvanced(true)
+    } else if (key === 'q') {
       beginList()
       setPage(1)
-      debounceInput.current = key === 'q'
+      debounceInput.current = true
       setUseAdvanced(false)
       setDraftAdvanced(false)
-      setAppliedFilters({ ...initialFilters, q: next.q, regulation: next.regulation, field: next.field, sipasti: next.sipasti })
-    } else {
-      setDraftAdvanced(true)
-    }
+      setFilters(current => ({ ...current, q: value }))
+      setAppliedFilters(current => ({ ...current, q: value, multiple: '', match: 'like' }))
+    } else applyChoice({ [key]: value })
   }
   const changeField = (field: string) => {
-    if (field === appliedFilters.field) return
-    beginList()
-    debounceInput.current = false
-    setPage(1)
-    setFilters(current => ({ ...current, field, division: '' }))
-    setAppliedFilters(current => ({ ...current, field, division: '' }))
+    if (field !== appliedFilters.field) applyChoice({ field, division: '' })
   }
   const changeMatchStatus = (status: string) => {
-    if (loading) return
-    const sipasti = appliedFilters.sipasti === status ? '' : status
-    beginList()
-    debounceInput.current = false
-    setPage(1)
-    setFilters(current => ({ ...current, sipasti }))
-    setAppliedFilters(current => ({ ...current, sipasti }))
+    if (!loading) applyChoice({ sipasti: appliedFilters.sipasti === status ? '' : status })
   }
   const viewResults = () => {
     resultsAnchor.current?.scrollIntoView({ block: 'start', behavior: 'auto' })
@@ -193,7 +192,7 @@ export default function AhspCatalog() {
     debounceInput.current = false
     setUseAdvanced(advanced)
     setDraftAdvanced(advanced)
-    setAppliedFilters(advanced ? { ...filters } : { ...initialFilters, q: filters.q, regulation: filters.regulation, field: filters.field, sipasti: filters.sipasti })
+    setAppliedFilters(advanced ? { ...filters } : { ...filters, multiple: '', match: 'like' })
     setPage(1)
     setRetry(n => n + 1)
     setShowAdvanced(false)
@@ -210,9 +209,12 @@ export default function AhspCatalog() {
   const toggleAdvanced = () => {
     setShowAdvanced(!showAdvanced)
     if (!showAdvanced) setDraftAdvanced(true)
-    else if (!useAdvanced && JSON.stringify(filters) === JSON.stringify(appliedFilters)) setDraftAdvanced(false)
+    else if (!useAdvanced && !filters.multiple.trim()) setDraftAdvanced(false)
   }
   const close = () => { dialog.current?.close(); setSelected(null); setDetail(null); setSubmissionOpen(false) }
+  const hasUnsavedInput = () => submissionDirty || volume !== '1' || overhead !== '' || Object.values(prices).some(Boolean) || Object.values(coefficients).some(Boolean)
+  const confirmDiscard = () => !hasUnsavedInput() || window.confirm('Isian pada rincian ini belum disimpan dan akan hilang. Lanjutkan?')
+  const requestClose = () => { if (confirmDiscard()) close() }
   const reference = itemDetail?.analysis_origin === 'sipasti' ? null : itemDetail?.analysis_reference
   const detail = reference ? (referenceReady && referenceTarget ? referenceTarget : itemDetail ? { ...itemDetail, analysis_status: 'needs_review' as const } : null) : itemDetail
   const documentItem = sourceView === 'origin' && itemDetail && reference
@@ -222,14 +224,46 @@ export default function AhspCatalog() {
   const source = options?.sources.find(s => s.id === documentItem?.source_id) ?? (documentItem?.regulation === AHSP_ARCHIVED_REGULATION || documentItem?.regulation === 'SPTJM' ? undefined : options?.sources.find(s => s.id === (documentItem?.regulation === 'PERMEN 08/2023' ? 'permen08-2023' : fieldSources[documentItem?.field ?? ''])))
   const result = detail ? calculateAhsp(detail, {
     volume: parseAhspNumber(volume), overhead: detail.field === 'SMKK' ? 0 : parseAhspNumber(overhead),
-    prices: Object.fromEntries(Object.entries(prices).map(([id, value]) => [id, parseAhspNumber(value)])),
+    prices: Object.fromEntries(Object.entries(prices).map(([id, value]) => [id, parseAhspNumber(value, 'rupiah')])),
     coefficients: Object.fromEntries(Object.entries(coefficients).map(([id, value]) => [id, parseAhspNumber(value)])),
   }) : null
+  const unreadable = (value: string, kind: 'angka' | 'rupiah' = 'angka') => value.trim() !== '' && parseAhspNumber(value, kind) === null
+  const hasUnreadableInput = unreadable(volume) || unreadable(overhead) || Object.values(prices).some(value => unreadable(value, 'rupiah')) || Object.values(coefficients).some(value => unreadable(value))
   const pages = Math.max(1, Math.ceil(total / 30))
+  const smkk = detail?.field === 'SMKK'
+  const incomplete = !!detail && !smkk && detail.analysis_status !== 'extracted'
+  // Same rule as calculateAhsp: an unreviewed breakdown blocks the total, except an SMKK item priced as one line.
+  const blocked = !!detail && detail.analysis_status !== 'extracted' && !(smkk && detail.components.length === 0)
+  const quantityLabel = smkk ? 'Kuantitas biaya' : 'Volume pekerjaan'
+  const visibleGroups = (['tenaga', 'bahan', 'alat', 'smkk'] as const).filter(group => smkk ? group === 'smkk' : group !== 'smkk')
+  const presentGroups = visibleGroups.filter(group => detail?.components.some(c => c.group === group))
+  const absentGroups = visibleGroups.filter(group => !detail?.components.some(c => c.group === group))
+  const subtotal = (group: string) => {
+    const rows = result?.rows.filter(row => row.group === group) ?? []
+    return rows.some(row => row.amount === null) ? null : rows.reduce((sum, row) => sum + (row.amount ?? 0), 0)
+  }
+  const missingPrices = result?.rows.filter(row => row.price === null || row.price === undefined).length ?? 0
+  const missingCoefficients = result?.rows.filter(row => row.activeCoefficient === null || row.activeCoefficient === undefined).length ?? 0
+  const missingInputs = [missingPrices > 0 && `${missingPrices} harga`, missingCoefficients > 0 && `${missingCoefficients} koefisien`, !smkk && !overhead.trim() && 'biaya umum', !volume.trim() && 'volume'].filter(Boolean)
+  const resultMessage = !result?.errors.length ? ''
+    : blocked ? 'Analisis belum lengkap atau masih perlu ditinjau.'
+      : hasUnreadableInput ? 'Perbaiki isian yang ditandai tidak terbaca.'
+        : missingInputs.length ? `Belum diisi: ${missingInputs.join(', ')}.`
+          : Array.from(new Set(result.errors)).slice(0, 2).join(' ')
+  const verification = ahspVerificationStatus(itemDetail ?? selected ?? {})
+  const notes = itemDetail?.verification_notes ?? []
+  const differences = itemDetail?.master_provenance?.differences ?? []
+  const checkedOn = itemDetail?.master_provenance?.checked_at
+  const reviewHeadline = notes[0]?.split(/;|\.\s/)[0].replace(/\.$/, '')
+  // A single one-sentence note is already shown whole in the headline, so there is nothing to open.
+  const expandable = differences.length > 0 || notes.length > 1 || (notes.length === 1 && `${reviewHeadline}.` !== notes[0])
+  const differenceList = differences.length > 0 && <><h3>Perbedaan dengan katalog sebelumnya ({differences.length})</h3><ul>{differences.map((difference, index) => <li key={index}>{formatAhspDifference(difference)}</li>)}</ul></>
   const divisions = options?.divisions.filter(d => !filters.field || d.field === filters.field) ?? []
   const checkedAt = options?.sources[0]?.checked_at
   const searchTerms = parseAhspSearch(filters.multiple, filters.match)
-  const advancedPending = draftAdvanced && (!useAdvanced || JSON.stringify(filters) !== JSON.stringify(appliedFilters))
+  const advancedPending = useAdvanced ? filters.multiple !== appliedFilters.multiple || filters.match !== appliedFilters.match : draftAdvanced && !!filters.multiple.trim()
+  const multipleReleased = !useAdvanced && !draftAdvanced && !!filters.q && !!filters.multiple.trim()
+  const refined = useAdvanced || !!appliedFilters.division || !!appliedFilters.unit
   const catalogFields = [...(options?.fields ?? [])].sort((a, b) => {
     const rank = (field: string) => fieldOrder.includes(field) ? fieldOrder.indexOf(field) : fieldOrder.length
     return rank(a) - rank(b) || a.localeCompare(b, 'id-ID')
@@ -240,19 +274,19 @@ export default function AhspCatalog() {
     <div className={styles.container} inert={preloading} aria-busy={preloading}>
       <header className={styles.header} data-ahsp-header>
         <Link href="/menu" className={styles.back}>Personal Tools / Menu</Link>
+        <div data-ahsp-heading><h1>Katalog AHSP</h1><p>Item pekerjaan, komponen analisis, dan perhitungan biaya.</p></div>
         <div className={swiss.headerTools}>
           <AppearancePicker appearance={appearance} />
-          <Link href="/ahsp/approval" className={swiss.approvalIcon} aria-label="Approval analisis" title="Approval analisis"><ListChecks size={20} aria-hidden="true" /></Link>
-          <Link href="/ahsp/arsip" className={swiss.approvalIcon} aria-label="Lihat arsip item pekerjaan" title="Arsip item pekerjaan"><Trash size={20} aria-hidden="true" /></Link>
+          <Link href="/ahsp/approval" className={swiss.approvalIcon} title="Approval analisis"><ListChecks size={20} aria-hidden="true" />Approval</Link>
+          <Link href="/ahsp/arsip" className={swiss.approvalIcon} title="Arsip item pekerjaan"><Archive size={20} aria-hidden="true" />Arsip</Link>
         </div>
-        {/* <div data-ahsp-heading><h1>Katalog AHSP</h1><p>Item pekerjaan, komponen analisis, dan perhitungan biaya.</p></div> */}
         <div className={styles.regulation} data-ahsp-regulation><strong>Edisi 2026</strong><span>SE 47/2026 dan Permen PUPR 8/2023</span></div>
       </header>
 
       <div className={styles.context} data-ahsp-navigation>
         <Link href="/ahsp/mptk" className={styles.mptkButton} data-ahsp-nav>Rekapitulasi MPTK</Link>
         <Link href="/ahsp/rab" className={styles.mptkButton} data-ahsp-nav>Pencocokan RAB</Link>
-        <span>{options ? `${number.format(options.total)} pekerjaan unik${options.version_total ? ` · ${number.format(options.version_total)} versi/sumber` : ''}` : 'Katalog PostgreSQL'}</span>
+        <span>{options ? `${number.format(options.total)} pekerjaan unik${options.version_total ? ` · ${number.format(options.version_total)} versi/sumber` : ''} (termasuk arsip)` : ''}</span>
         <button type="button" aria-expanded={showSources} onClick={() => setShowSources(v => !v)}>Sumber dan cakupan data</button>
       </div>
       {showSources && <section className={styles.sources} data-ahsp-panel aria-label="Sumber dan cakupan">
@@ -290,7 +324,7 @@ export default function AhspCatalog() {
               return <button key={field} type="button" aria-pressed={filters.field === field} onClick={() => changeField(field)}>{field} ({typeof count === 'number' ? number.format(count) : '…'})</button>
             })}
           </div>
-          {/* <p className={styles.searchHelp}>Jumlah nama pekerjaan unik per bidang, termasuk arsip, sebelum filter pencarian. Nama yang sama ditampilkan dalam satu baris.</p> */}
+          <p className={styles.searchHelp}>Angka tombol: pekerjaan unik di semua regulasi, termasuk SE 182/2025 (arsip) dan SPTJM, sebelum filter. Jumlah hasil di daftar mengikuti filter; bawaannya hanya regulasi aktif.</p>
         </fieldset>
         <fieldset className={styles.sipastiFilters} aria-label="Kecocokan Data">
           <legend><span className={styles.matchHeading}>Kecocokan Data <button type="button" className={styles.helpButton} popoverTarget="ahsp-match-info" aria-label="Tentang Kecocokan Data"><span aria-hidden="true">?</span></button></span></legend>
@@ -306,12 +340,14 @@ export default function AhspCatalog() {
             <span className={styles.loadingIndicator} role="status" aria-atomic="true">{loading && <>{!appliedFilters.sipasti && <span className={styles.spinner} aria-hidden="true" />}Memperbarui data…</>}</span>
           </div>
         </fieldset>
-        {advancedPending && <p className={styles.searchHelp} role="status">Perubahan pencarian lanjutan belum diterapkan. {showAdvanced ? 'Klik Cari' : 'Buka pencarian lanjutan dan klik Cari'} untuk memperbarui hasil.</p>}
+        {advancedPending && <p className={styles.searchHelp} role="status">Teks pencarian banyak item belum diterapkan. {showAdvanced ? 'Klik Cari' : 'Buka pencarian lanjutan dan klik Cari'} untuk memperbarui hasil.</p>}
+        {multipleReleased && <p className={styles.searchHelp} role="status">Pencarian banyak item dilepas selama mencari satu item. Klik Cari di pencarian lanjutan untuk memakainya lagi.</p>}
         <div className={styles.filterTools}>
-          <button type="button" aria-expanded={showAdvanced} aria-controls="ahsp-advanced" onClick={toggleAdvanced}>{showAdvanced ? 'Tutup pencarian lanjutan' : 'Pencarian lanjutan'}{!showAdvanced && useAdvanced && <span className={styles.activeFilter}> Filter aktif</span>}</button>
+          <button type="button" aria-expanded={showAdvanced} aria-controls="ahsp-advanced" onClick={toggleAdvanced}>{showAdvanced ? 'Tutup pencarian lanjutan' : 'Pencarian lanjutan'}{!showAdvanced && refined && <span className={styles.activeFilter}> Filter aktif</span>}</button>
           <button type="button" className={styles.reset} onClick={resetFilters}>Reset pencarian</button>
         </div>
         {showAdvanced && <section id="ahsp-advanced" className={styles.advanced} aria-label="Pencarian lanjutan">
+          <p className={styles.searchHelp}>Divisi dan satuan langsung berlaku. Teks banyak item berlaku setelah Cari.</p>
           <div className={styles.advancedFields}>
             <div className={styles.search}>
               <div className={styles.searchEntryHeader}>
@@ -359,9 +395,9 @@ export default function AhspCatalog() {
           : <><div className={styles.tableHeading} aria-hidden="true"><span>Kode / bidang</span><span>Pekerjaan / divisi</span><span>Satuan</span><span>Sumber regulasi</span><span>Salin</span></div>
             <ul className={styles.itemList}>{items.map(item => <li key={item.id}>
               <div className={styles.item}>
-                <button type="button" className={styles.openItem} data-ahsp-open onClick={() => openItem(item)} aria-label={`Buka analisis ${item.code}: ${item.name}`} />
-                <span className={styles.code}>{item.code ? <button type="button" className={styles.textCopy} data-ahsp-copy onClick={() => copyText(item.code, `Kode ${item.code}`)} aria-label={`Salin kode ${item.code}`} title="Salin kode">{item.code}</button> : <strong>Tanpa kode</strong>}<small>{item.field}</small></span>
-                <div className={styles.name}><button type="button" className={styles.textCopy} data-ahsp-copy onClick={() => copyText(item.name, `Nama ${item.code || item.name}`)} aria-label={`Salin nama ${item.name}`} title="Salin nama pekerjaan">{item.name}</button><small className={styles.sipastiTag} data-verification={ahspVerificationStatus(item)} title={item.verification_notes?.join(' ') || 'Lulus rekonsiliasi identitas, regulasi, dan kelengkapan analisis terhadap JSON SIPASTI.'}>{verificationLabels[ahspVerificationStatus(item)]}</small>{item.analysis_reference && <button type="button" className={styles.referenceLink} onClick={() => openItem(item)}>Analisis mengacu {item.analysis_reference.target_regulation} · {item.analysis_reference.target_code}{item.analysis_reference.status !== 'verified' && ' · Perlu ditinjau'}</button>}<small>{item.division || 'Tanpa klasifikasi divisi'}{` / ${ahspTypeLabel(item.ahsp_type)}`}</small>{!!item.matched_components?.length && <small className={styles.matches}>Komponen cocok: {item.matched_components.slice(0, 4).join('; ')}{item.matched_components.length > 4 && `; +${item.matched_components.length - 4} lainnya`}</small>}
+                <button type="button" className={styles.openItem} data-ahsp-open onClick={() => openItem(item)} aria-label={`Buka analisis ${[item.code, item.name].filter(Boolean).join(': ')}`} />
+                <span className={styles.code}><span className={styles.copyable}><strong>{item.code || 'Tanpa kode'}</strong>{item.code && <button type="button" className={styles.inlineCopy} data-ahsp-copy onClick={() => copyText(item.code, `Kode ${item.code}`)} aria-label={`Salin kode ${item.code}`} title="Salin kode"><Copy size={14} aria-hidden="true" /></button>}</span><small>{item.field}</small></span>
+                <div className={styles.name}><span className={styles.copyable}><span className={styles.nameText}>{item.name}</span><button type="button" className={styles.inlineCopy} data-ahsp-copy onClick={() => copyText(item.name, `Nama ${item.code || item.name}`)} aria-label={`Salin nama ${item.name}`} title="Salin nama pekerjaan"><Copy size={14} aria-hidden="true" /></button></span><small className={styles.sipastiTag} data-verification={ahspVerificationStatus(item)} title={item.verification_notes?.join(' ') || 'Lulus rekonsiliasi identitas, regulasi, dan kelengkapan analisis terhadap JSON SIPASTI.'}>{verificationLabels[ahspVerificationStatus(item)]}</small>{item.analysis_reference && <button type="button" className={styles.referenceLink} onClick={() => openItem(item)}>Analisis mengacu {item.analysis_reference.target_regulation} · {item.analysis_reference.target_code}{item.analysis_reference.status !== 'verified' && ' · Perlu ditinjau'}</button>}<small>{item.division || 'Tanpa klasifikasi divisi'}{` / ${ahspTypeLabel(item.ahsp_type)}`}</small>{!!item.matched_components?.length && <small className={styles.matches}>Komponen cocok: {item.matched_components.slice(0, 4).join('; ')}{item.matched_components.length > 4 && `; +${item.matched_components.length - 4} lainnya`}</small>}
                   {item.versions && item.versions.length > 1 && <details className={styles.versions}>
                     <summary>Versi dan sumber lainnya ({item.versions.length - 1})</summary>
                     <ul className={styles.versionList}>{item.versions.map(version => <li key={version.id}>
@@ -376,9 +412,9 @@ export default function AhspCatalog() {
                 <span className={styles.unit}>{item.unit || 'Belum tersedia'}</span>
                 <span className={styles.state}><span>{item.regulation}</span>{item.regulation === AHSP_ARCHIVED_REGULATION && <small className={styles.archiveTag}>{AHSP_ARCHIVE_NOTICE}</small>}<small>{options?.sources.find(s => s.id === item.source_id)?.annex || 'Halaman belum terpetakan'}{item.page_from && ` / Hal. ${item.page_from}${item.page_to && item.page_to !== item.page_from ? `–${item.page_to}` : ''}`}</small>{item.analysis_reference && <small>Acuan analisis: {item.analysis_reference.target_regulation}</small>}</span>
               </div>
-              <button type="button" className={styles.copyButton} data-ahsp-icon onClick={() => copyItem(item)} aria-label={`Salin data ${item.code}: ${item.name}`} title={copiedId === item.id ? 'Data tersalin' : 'Salin data item'}>{copiedId === item.id ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}</button>
+              <button type="button" className={styles.copyButton} data-ahsp-icon onClick={() => copyItem(item)} aria-label={`Salin data ${[item.code, item.name].filter(Boolean).join(': ')}`} title={copiedId === item.id ? 'Data tersalin' : 'Salin data item'}>{copiedId === item.id ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}</button>
             </li>)}</ul></>}
-        {!error && !loading && total > 0 && <PageSlider page={page} pages={pages} label="Halaman katalog" loading={loading} onPageChange={next => { beginList(); setPage(next) }} />}
+        {!error && total > 0 && <PageSlider page={page} pages={pages} label="Halaman katalog" loading={loading} onPageChange={next => { beginList(); setPage(next); viewResults() }} />}
         </div>
         </div>
       </section>
@@ -392,49 +428,84 @@ export default function AhspCatalog() {
       <p className={styles.footnote}>Harga dasar mengikuti wilayah dan periode yang Anda gunakan. Hasil kalkulator belum termasuk PPN dan biaya SMKK terpisah.</p>
     </div>
 
-    <dialog ref={dialog} className={styles.dialog} aria-labelledby="ahsp-dialog-title" onClose={() => { setSelected(null); setDetail(null); setSubmissionOpen(false) }} onClick={e => { if (e.target === e.currentTarget) { const rect = e.currentTarget.getBoundingClientRect(); if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) close() } }}>
-      <div className={styles.modalHeader}><div><span className={styles.eyebrow}>{selected?.code} / {selected?.field}</span><h2 id="ahsp-dialog-title">{selected?.name}</h2><p>{selected?.regulation} / Satuan {selected?.unit || 'belum tersedia'}</p>{selected?.regulation === AHSP_ARCHIVED_REGULATION && <p className={styles.archiveTag}>{AHSP_ARCHIVE_NOTICE}. Data ini merupakan arsip regulasi.</p>}</div><div className={styles.modalActions}>{detail && detail.analysis_status !== 'extracted' && detail.field !== 'SMKK' && !reference && <button type="button" className={styles.repairAction} data-expanded={submissionOpen} aria-label="Usulkan rincian analisis" title="Usulkan rincian analisis" aria-expanded={submissionOpen} aria-controls={`submission-${detail.id}`} onClick={() => { if (tab !== 'calculation') { setTab('calculation'); setSubmissionOpen(true) } else setSubmissionOpen(open => !open) }}><Hammer size={20} aria-hidden="true" /></button>}{itemDetail && <ArchiveAction key={itemDetail.id} item={itemDetail} theme={appearance.mode} palette={appearance.palette} onArchived={() => { close(); beginList(); setPage(1); setRetry(value => value + 1) }} onCancel={close} />}<button type="button" autoFocus onClick={close} className={styles.close} aria-label="Tutup rincian item pekerjaan" title="Tutup"><X size={20} aria-hidden="true" /></button></div></div>
+    {/* The archive confirmation is portalled, but its events still bubble here in React: check the target. Escape is handled on keydown because browsers may skip a cancel event on a repeated press. */}
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="ahsp-dialog-title" onKeyDown={e => { if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node)) { e.preventDefault(); requestClose() } }} onCancel={e => { if (e.target === e.currentTarget) { e.preventDefault(); requestClose() } }} onClose={e => { if (e.target === e.currentTarget) { setSelected(null); setDetail(null); setSubmissionOpen(false) } }} onClick={e => { if (e.target === e.currentTarget) { const rect = e.currentTarget.getBoundingClientRect(); if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) requestClose() } }}>
+      <div className={styles.modalHeader}>
+        <div>
+          <span className={styles.eyebrow}>{[selected?.code, selected?.field, selected?.regulation, detail && ahspTypeLabel(detail.ahsp_type), detail?.regulation_status].filter(Boolean).join(' · ')}</span>
+          <h2 id="ahsp-dialog-title">{selected?.name}</h2>
+          <p className={styles.metaRow}>
+            <strong className={styles.sipastiTag} data-verification={verification}>{verificationLabels[verification]}</strong>
+            {checkedOn && <span>Diperiksa {new Date(checkedOn).toLocaleDateString('id-ID')}</span>}
+            <span className={styles.metaUnit}>Satuan: {selected?.unit || 'belum tersedia'}</span>
+          </p>
+          {selected?.regulation === AHSP_ARCHIVED_REGULATION && <p className={styles.archiveTag}>{AHSP_ARCHIVE_NOTICE}. Data ini merupakan arsip regulasi.</p>}
+        </div>
+        <div className={styles.modalActions}>{detail && incomplete && !reference && <button type="button" className={styles.repairAction} data-expanded={submissionOpen} aria-label="Usulkan rincian analisis" title="Usulkan rincian analisis" aria-expanded={submissionOpen} aria-controls={`submission-${detail.id}`} onClick={() => { if (tab !== 'calculation') { setTab('calculation'); setSubmissionOpen(true) } else setSubmissionOpen(open => !open) }}><Hammer size={20} aria-hidden="true" /><span>Usulkan</span></button>}{itemDetail && <ArchiveAction key={itemDetail.id} item={itemDetail} theme={appearance.mode} palette={appearance.palette} onArchived={() => { close(); beginList(); setPage(1); setRetry(value => value + 1) }} />}<button type="button" autoFocus onClick={requestClose} className={styles.close} aria-label="Tutup rincian item pekerjaan" title="Tutup"><X size={20} aria-hidden="true" /></button></div>
+      </div>
       {!detail && !detailError && <p className={styles.empty} role="status"><span className={styles.loadingIndicator}><span className={styles.spinner} aria-hidden="true" />Memuat komponen dan lampiran…</span></p>}
       {detailError && <div className={styles.notice} role="alert"><p>{detailError}</p><button type="button" onClick={() => { setDetailError(''); setDetailRetry(n => n + 1) }}>Muat ulang analisis</button></div>}
       {detail && <>
-        <section className={styles.verificationPanel} aria-label="Hasil verifikasi pekerjaan">
-          <strong className={styles.sipastiTag} data-verification={ahspVerificationStatus(itemDetail ?? detail)}>{verificationLabels[ahspVerificationStatus(itemDetail ?? detail)]}</strong>
-          {itemDetail?.verification_notes?.length ? <ul>{itemDetail.verification_notes.map(note => <li key={note}>{note}</li>)}</ul> : <p>{itemDetail?.verification_status === 'verified' ? 'Pekerjaan sudah diverifikasi dengan data SIPASTI.' : 'Pekerjaan ini belum verifikasi master terbaru.'}</p>}
-          {
-            itemDetail?.master_provenance?.checked_at && <p>
-            Diperiksa {new Date(itemDetail.master_provenance.checked_at).toLocaleDateString('id-ID')}.</p>
-          }
-          {itemDetail?.master_provenance?.differences?.length ? <details><summary>Perbedaan dengan katalog sebelumnya ({itemDetail.master_provenance.differences.length})</summary><ul>{itemDetail.master_provenance.differences.map((difference, index) => <li key={index}>{({ name: 'Nama pekerjaan', unit: 'Satuan pekerjaan', coefficient_difference: 'Koefisien berbeda', old_component_only: 'Komponen lama tidak ditemukan di JSON', component_multiplicity: 'Jumlah komponen sejenis berbeda' } as Record<string, string>)[difference.kind] ?? difference.kind}{difference.name ? `: ${difference.name}` : ''}{difference.before !== undefined && ` · Sebelumnya: ${JSON.stringify(difference.before)}`}{difference.after !== undefined && ` · JSON: ${JSON.stringify(difference.after)}`}</li>)}</ul></details> : null}
-        </section>
+        {(verification === 'needs_review' || differences.length > 0 || notes.length > 0) && <section className={styles.verificationPanel} data-state={verification} aria-label="Hasil verifikasi pekerjaan">
+          {verification === 'needs_review' && !expandable
+            ? <p><strong>{notes[0] ?? 'Pekerjaan ini belum verifikasi master terbaru.'}</strong></p>
+            : <details key={selected?.id}>
+              <summary>{verification === 'needs_review'
+                ? <><strong>{reviewHeadline ? `${reviewHeadline}.` : 'Pekerjaan ini perlu diperiksa.'}</strong><span>{notes.length ? `Lihat ${notes.length} catatan` : 'Lihat perbedaan'}</span></>
+                : <span>Rincian pemeriksaan</span>}</summary>
+              {notes.length > 0 && <ul>{notes.map(note => <li key={note}>{note}</li>)}</ul>}
+              {differenceList}
+            </details>}
+        </section>}
         {reference && <section className={styles.referencePanel} aria-label="Rujukan analisis">
-          <h3>{itemDetail?.code} → {reference.target_code}</h3>
+          <details key={selected?.id}>
+          <summary>Rujukan analisis: {itemDetail?.code || 'Tanpa kode'} → {reference.target_code} · {referenceReady ? 'dipakai kalkulator' : 'belum dipakai kalkulator'}</summary>
           <p>{referenceReady ? `Komponen dan kalkulator menggunakan ${reference.target_regulation}, kode ${reference.target_code}.` : 'Rujukan ditemukan, tetapi analisis belum lolos pemeriksaan. Kalkulator belum memakai acuan ini.'}</p>
           {!referenceReady && <p>{reference.notes.join(' · ') || 'Data analisis berubah sejak pemeriksaan; perlu diperiksa ulang.'}</p>}
           <details><summary>Teks rujukan dalam SE</summary><p>{reference.citation}</p></details>
-          <div>{referenceTarget && <button type="button" onClick={() => openItem(referenceTarget)}>Buka analisis acuan</button>}<button type="button" onClick={() => { setSourceView('origin'); setTab('source') }}>Lihat rujukan dalam SE</button><button type="button" disabled={!referenceTarget} onClick={() => { setSourceView('analysis'); setTab('source') }}>Lampiran analisis Permen</button></div>
+          <div>{referenceTarget && <button type="button" onClick={() => { if (confirmDiscard()) openItem(referenceTarget) }}>Buka analisis acuan</button>}<button type="button" onClick={() => { setSourceView('origin'); setTab('source') }}>Lihat rujukan dalam SE</button><button type="button" disabled={!referenceTarget} onClick={() => { setSourceView('analysis'); setTab('source') }}>Lampiran analisis Permen</button></div>
+          </details>
         </section>}
         <nav className={styles.tabs} aria-label="Rincian pekerjaan">{([['calculation', 'Komponen dan kalkulator'], ['source', 'Cara hitung dan lampiran']] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { setTab(key); if (key !== 'calculation') setSubmissionOpen(false) }}>{label}</button>)}</nav>
         <div className={styles.modalBody}>
-          {tab === 'calculation' && <>
-            <div className={styles.analysisInfo}><strong>{analysisLabels[detail.analysis_status]}</strong><span>{ahspTypeLabel(detail.ahsp_type)}{detail.regulation_status && ` / ${detail.regulation_status}`}</span></div>
-            {detail.analysis_status !== 'extracted' && detail.field !== 'SMKK' && <p className={styles.warning}>Rincian analisis perlu dilengkapi atau diperiksa. Total biaya belum dapat dihitung.</p>}
-            {/* {detail.analysis_origin === 'sipasti' && <p className={styles.help}>Rincian komponen berasal dari JSON SIPASTI. Rumus ditampilkan sesuai sumber; nilai variabel tersimpan bukan harga dasar proyek.</p>} */}
-            <div className={styles.calculatorInputs}><label>{detail.field === 'SMKK' ? 'Kuantitas biaya' : 'Volume pekerjaan'} ({detail.unit})<input inputMode="decimal" value={volume} onChange={e => setVolume(e.target.value)} /></label>{detail.field !== 'SMKK' && <label>Biaya umum dan keuntungan (%)<input inputMode="decimal" value={overhead} onChange={e => setOverhead(e.target.value)} placeholder={detail.overhead_min === null ? 'Isi sesuai ketentuan sumber' : `${detail.overhead_min} sampai ${detail.overhead_max}`} /></label>}</div>
-            <p className={styles.help}>{detail.field === 'SMKK' ? 'Biaya SMKK = kuantitas × harga per unit. Harga contoh dalam PDF tidak digunakan.' : `Koefisien berlaku untuk ${number.format(detail.output_quantity)} ${detail.unit} hasil pekerjaan.`} Masukkan harga tanpa pemisah ribuan, misalnya 125000 atau 125000,50. Harga nol harus diisi sebagai 0.</p>
-            {detail.components.length === 0 ? <p className={styles.empty}>{detail.field === 'SMKK' ? 'Item biaya SMKK ini tidak memiliki rincian komponen tenaga kerja, material, atau peralatan.' : 'Rincian komponen belum tersedia. Periksa tab lampiran.'}</p> : <div className={styles.components}>{(['tenaga', 'bahan', 'alat', 'smkk'] as const).filter(group => detail.field === 'SMKK' ? group === 'smkk' : group !== 'smkk').map(group => <section key={group}><h3>{groupNames[group]}</h3>{result?.rows.filter(row => row.group === group).map(row => <div className={styles.component} key={row.id}>
-              <div><strong>{row.name || 'Nama komponen belum tersedia'}</strong><small>{row.code || 'Tanpa kode komponen'} / {row.unit || 'Satuan belum tersedia'}</small>{row.expression && <small>Rumus sumber: {row.expression}</small>}{row.description && <small>{row.description}</small>}{!!row.variables?.length && <details><summary>Variabel sumber ({row.variables.length})</summary><ul className={styles.variableList}>{row.variables.map((variable, index) => <li key={index}><strong>{variable.code || variable.name || `Variabel ${index + 1}`}</strong>{variable.name && variable.code && ` · ${variable.name}`}{variable.unit && ` (${variable.unit})`}{variable.coefficient !== null && <small>Koefisien: {variable.coefficient}</small>}{variable.expression && <small>Rumus: {variable.expression}</small>}{variable.final_value !== null && <small>Nilai tersimpan: {variable.final_value}</small>}{variable.description && <small>{variable.description}</small>}{variable.var_description && <small>{variable.var_description}</small>}</li>)}</ul></details>}</div>
-              <label>{detail.field === 'SMKK' ? 'Basis per unit biaya' : 'Koefisien'}{row.coefficient !== null ? <span className={styles.fixedValue}>{number.format(row.coefficient)}</span> : <input inputMode="decimal" value={coefficients[row.id] ?? ''} onChange={e => setCoefficients(c => ({ ...c, [row.id]: e.target.value }))} aria-label={`Koefisien ${row.name}`} />}</label>
-              <label>Harga dasar (Rp/{row.unit})<input inputMode="decimal" value={prices[row.id] ?? ''} onChange={e => setPrices(p => ({ ...p, [row.id]: e.target.value }))} aria-label={`Harga dasar ${row.name}`} /></label>
-              <span className={styles.amount}>{money(row.amount)}</span>
-            </div>)}{!detail.components.some(c => c.group === group) && <p className={styles.help}>Tidak ada komponen {groupNames[group].toLowerCase()} yang tercatat pada tabel ini.</p>}</section>)}</div>}
-            <section className={styles.result} aria-label="Hasil kalkulator" aria-live="polite"><h3>Perhitungan biaya</h3><dl>{detail.field !== 'SMKK' && <><div><dt>Biaya langsung (A + B + C)</dt><dd>{money(result?.direct ?? null)}</dd></div><div><dt>Biaya umum dan keuntungan</dt><dd>{money(result?.overheadAmount ?? null)}</dd></div></>}<div><dt>Harga satuan per {detail.unit}</dt><dd>{money(result?.unitPrice ?? null)}</dd></div><div className={styles.total}><dt>Total × {detail.field === 'SMKK' ? 'kuantitas' : 'volume'}</dt><dd>{money(result?.total ?? null)}</dd></div></dl>{!!result?.errors.length && <p>{Array.from(new Set(result.errors)).slice(0, 3).join(' ')}{result.errors.length > 3 && ' Lengkapi harga dan koefisien komponen lainnya.'}</p>}</section>
-          </>}
+          {tab === 'calculation' && <div className={styles.calculator}>
+            <div className={styles.calculatorMain}>
+              {blocked && <p className={styles.warning}>{analysisLabels[detail.analysis_status]}. Total biaya belum dapat dihitung.</p>}
+              <div className={styles.calculatorInputs}><label>{quantityLabel} ({detail.unit})<NumberInput label={`${quantityLabel} (${detail.unit})`} value={volume} onChange={setVolume} /></label>{!smkk && <label>Biaya umum dan keuntungan (%)<NumberInput label="Biaya umum dan keuntungan (%)" value={overhead} onChange={setOverhead} placeholder={detail.overhead_min === null ? 'Sesuai ketentuan sumber' : `${detail.overhead_min} sampai ${detail.overhead_max}`} /></label>}{smkk && detail.components.length === 0 && <label>Harga per unit (Rp/{detail.unit})<NumberInput kind="rupiah" label={`Harga per unit (Rp/${detail.unit})`} value={prices[AHSP_SMKK_UNIT_ID] ?? ''} onChange={value => setPrices(p => ({ ...p, [AHSP_SMKK_UNIT_ID]: value }))} /></label>}</div>
+              <p className={styles.help}>{smkk ? 'Biaya = kuantitas × harga per unit.' : `Koefisien per ${number.format(detail.output_quantity)} ${detail.unit}.`} Titik = ribuan, koma = desimal.</p>
+              {detail.components.length === 0 ? <p className={styles.empty}>{smkk ? 'Item biaya SMKK ini tidak memiliki rincian komponen.' : 'Rincian komponen belum tersedia. Periksa tab lampiran.'}</p> : <div className={styles.components}>
+                <div className={styles.componentHeading} aria-hidden="true"><span>Komponen</span><span>{smkk ? 'Basis per unit' : 'Koefisien'}</span><span>Harga dasar (Rp)</span><span>Jumlah</span></div>
+                {presentGroups.map(group => <section key={group}><h3>{groupNames[group]}</h3>{result?.rows.filter(row => row.group === group).map(row => <div className={styles.component} key={row.id}>
+                  <div><strong>{row.name || 'Nama komponen belum tersedia'}</strong><small>{row.code || 'Tanpa kode'} · per {row.unit || 'satuan belum tersedia'}</small>{(row.expression || row.description || !!row.variables?.length) && <details className={styles.formula}><summary>{row.expression ? 'Rumus' : 'Keterangan'}</summary>{row.expression && <small>Rumus sumber: {row.expression}</small>}{row.description && <small>{row.description}</small>}{!!row.variables?.length && <ul className={styles.variableList}>{row.variables.map((variable, index) => <li key={index}><strong>{variable.code || variable.name || `Variabel ${index + 1}`}</strong>{variable.name && variable.code && ` · ${variable.name}`}{variable.unit && ` (${variable.unit})`}{variable.coefficient !== null && <small>Koefisien: {variable.coefficient}</small>}{variable.expression && <small>Rumus: {variable.expression}</small>}{variable.final_value !== null && <small>Nilai tersimpan: {variable.final_value}</small>}{variable.description && <small>{variable.description}</small>}{variable.var_description && <small>{variable.var_description}</small>}</li>)}</ul>}</details>}</div>
+                  <label><span className={styles.fieldName}>{smkk ? 'Basis per unit' : 'Koefisien'}</span>{row.coefficient !== null ? <span className={styles.fixedValue}>{number.format(row.coefficient)}</span> : <NumberInput label={`Koefisien ${row.name}`} value={coefficients[row.id] ?? ''} onChange={value => setCoefficients(c => ({ ...c, [row.id]: value }))} />}</label>
+                  <label><span className={styles.fieldName}>Harga dasar (Rp)</span><NumberInput kind="rupiah" label={`Harga dasar ${row.name}`} value={prices[row.id] ?? ''} onChange={value => setPrices(p => ({ ...p, [row.id]: value }))} /></label>
+                  <span className={styles.amount}>{row.amount === null ? '–' : money(row.amount)}</span>
+                </div>)}</section>)}
+                {absentGroups.length > 0 && <p className={styles.help}>Tanpa komponen: {absentGroups.map(group => groupNames[group].toLowerCase()).join(', ')}.</p>}
+              </div>}
+            </div>
+            <section className={styles.result} aria-label="Hasil kalkulator" data-open={resultOpen}>
+              <div aria-live="polite">
+                <h3>Harga satuan per {detail.unit}</h3>
+                <p className={styles.unitPrice} data-empty={result?.unitPrice === null}>{blocked ? 'Belum dapat dihitung' : money(result?.unitPrice ?? null)}</p>
+                {resultMessage && <p className={styles.resultMessage}>{resultMessage}</p>}
+              </div>
+              <button type="button" className={styles.resultToggle} aria-expanded={resultOpen} onClick={() => setResultOpen(open => !open)}>{resultOpen ? 'Tutup rincian' : 'Rincian'}</button>
+              <div className={styles.resultBreakdown}>
+                <dl>
+                  <div className={styles.total}><dt>Total × {smkk ? 'kuantitas' : 'volume'}</dt><dd>{money(result?.total ?? null)}</dd></div>
+                  {!smkk && <><div><dt>Biaya langsung</dt><dd>{money(result?.direct ?? null)}</dd></div>{presentGroups.map(group => <div key={group} className={styles.subtotal}><dt>{groupNames[group]}</dt><dd>{money(subtotal(group))}</dd></div>)}<div><dt>Biaya umum dan keuntungan</dt><dd>{money(result?.overheadAmount ?? null)}</dd></div></>}
+                </dl>
+                <p>{smkk ? 'Belum termasuk PPN.' : 'Belum termasuk PPN dan biaya SMKK terpisah.'}</p>
+              </div>
+            </section>
+          </div>}
           {tab === 'source' && <><h3>Cara hitung sesuai lampiran</h3><p>{detail.field === 'SMKK' ? 'Biaya SMKK = kuantitas biaya × harga per unit. Tentukan kuantitas sesuai kebutuhan pengendalian risiko proyek dan gunakan harga yang dapat dipertanggungjawabkan.' : 'Biaya langsung = jumlah (koefisien × harga dasar) seluruh komponen. Tambahkan biaya umum dan keuntungan sesuai tabel, lalu bagi dengan basis volume analisis untuk mendapatkan harga satuan. Total pekerjaan = harga satuan × volume pekerjaan.'}</p>
             {documentItem && <SourceReference source={source} item={documentItem} />}
             {source && documentItem && <SourcePages key={documentItem.id} source={source} item={documentItem} />}
             {documentItem?.source_text ? <details className={styles.sourceText} open><summary>Teks tabel, asumsi, dan catatan sumber</summary><pre>{documentItem.source_text}</pre></details> : <p className={styles.warning}>Halaman analisis belum terpetakan. Pencocokan nama atau kode saja belum membuktikan bahwa koefisiennya sesuai.</p>}
           </>}
-          {detail.analysis_status !== 'extracted' && detail.field !== 'SMKK' && !reference && <AnalysisSubmission key={detail.id} item={detail} expanded={submissionOpen && tab === 'calculation'} />}
+          {detail.analysis_status !== 'extracted' && detail.field !== 'SMKK' && !reference && <AnalysisSubmission key={detail.id} item={detail} expanded={submissionOpen && tab === 'calculation'} onDirtyChange={setSubmissionDirty} />}
         </div>
       </>}
     </dialog>

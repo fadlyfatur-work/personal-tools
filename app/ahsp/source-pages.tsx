@@ -16,7 +16,7 @@ export default function SourcePages({ source, item }: { source: AhspSource; item
       {end > start && <><button type="button" disabled={page <= start} onClick={() => setPage(p => p - 1)}>Halaman sebelumnya</button><button type="button" disabled={page >= end} onClick={() => setPage(p => p + 1)}>Halaman berikutnya</button></>}
       {documentUrl && <a href={documentUrl} target="_blank" rel="noopener noreferrer">Buka PDF di tab baru</a>}
     </div>
-    {documentUrl ? <iframe key={documentUrl} loading="lazy" className={styles.pdf} title={`Halaman PDF ${page} dari ${source.title}, rujukan ${item.code}`} src={documentUrl} />
+    {documentUrl ? <iframe key={documentUrl} loading="lazy" className={styles.pdf} title={`Halaman PDF ${page} dari ${source.title}, rujukan ${item.code || item.name}`} src={documentUrl} />
       : <p className={styles.help}>Tautan dokumen sumber belum tersedia.</p>}
   </section>
 }

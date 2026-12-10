@@ -1,29 +1,31 @@
 'use client'
 
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react'
-import {CaretDown,CheckCircle,Clock,PencilSimple,Plus,Question,Trash,X,XCircle} from '@phosphor-icons/react'
+import {CaretDown,CheckCircle,Clock,Plus,Question,Trash,X,XCircle} from '@phosphor-icons/react'
 import {PACKAGE_ENVIRONMENTS,PACKAGE_ENVIRONMENT_LABELS,PACKAGE_EVIDENCE_URL_LIMIT,PACKAGE_PIC_NAME_LIMIT,PACKAGE_PIC_PHONE_LIMIT,PACKAGE_CONFIRMATION_STATUSES,PACKAGE_CONFIRMATION_LABELS,packageConfirmationStatus,packageEvidenceLink,type PackageEnvironment,type PackageConfirmationStatus} from '@/lib/report/model'
 import {ROLES,ROLE_LABELS,STEPS,STEP_LABELS,WORKFLOW_STATUS,newPackage,setPackageConfirmationStatus,setPackageName,provinceName,provinceSummary,recordedAccountCount,timeLabel,workflowStatusOf,type ProvinceReport,type ReportPackage,type AccountRole,type AccountDetail} from '@/lib/report/model'
 import s from './report.module.css'
 
-export function ReportDialog({title,children,onClose,busy=false,wide=false,packageDialog=false,progressLabel,onDelete,deletePrompt='Data ini akan dihapus dari draft.'}:{title:string;children:ReactNode;onClose:()=>void;busy?:boolean;wide?:boolean;packageDialog?:boolean;progressLabel?:string;onDelete?:()=>void;deletePrompt?:string}) {
+export function ReportDialog({title,children,onClose,busy=false,wide=false,packageDialog=false,progressLabel,onDelete,deletePrompt='Data ini akan dihapus dari draf.',error}:{title:string;children:ReactNode;onClose:()=>void;busy?:boolean;wide?:boolean;packageDialog?:boolean;progressLabel?:string;onDelete?:()=>void;deletePrompt?:string;error?:string}) {
   const ref=useRef<HTMLDialogElement>(null)
   const titleId=useId()
   const [confirmDelete,setConfirmDelete]=useState(false)
+  const errorRef=useRef<HTMLParagraphElement>(null)
+  useEffect(()=>{errorRef.current?.scrollIntoView({block:'center'})},[error])
   useEffect(()=>{const dialog=ref.current;dialog?.showModal();return()=>{dialog?.close()}},[])
   return <dialog ref={ref} className={packageDialog?`${s.dialog} ${s.packageDialog}`:wide?`${s.dialog} ${s.wideDialog}`:s.dialog} aria-labelledby={titleId} onCancel={event=>{event.preventDefault();if(!busy)onClose()}}>
     <header className={s.dialogHeader}><h2 id={titleId}>{title}</h2><div className={s.dialogActions}>{onDelete&&<button className={s.dangerIconButton} type="button" onClick={()=>setConfirmDelete(true)} disabled={busy} aria-label="Hapus data provinsi" title="Hapus data provinsi"><Trash size={18}/></button>}<button className={s.iconButton} type="button" onClick={onClose} disabled={busy} aria-label="Tutup panel"><X size={20}/></button></div></header>
-    <div className={s.dialogBody}>{confirmDelete&&onDelete?<section className={s.deleteConfirm} role="alertdialog" aria-label="Konfirmasi hapus data"><p>{deletePrompt}</p><div><button className={s.button} type="button" onClick={()=>setConfirmDelete(false)} disabled={busy}>Batal</button><button className={s.dangerButton} type="button" onClick={()=>{onDelete();setConfirmDelete(false)}} disabled={busy}><Trash size={16}/>Hapus data</button></div></section>:children}</div>
+    <div className={s.dialogBody}>{error&&<p ref={errorRef} className={s.error} role="alert">{error}</p>}{confirmDelete&&onDelete?<section className={s.deleteConfirm} role="alertdialog" aria-label="Konfirmasi hapus data"><p>{deletePrompt}</p><div><button className={s.button} type="button" onClick={()=>setConfirmDelete(false)} disabled={busy}>Batal</button><button className={s.dangerButton} type="button" onClick={()=>{onDelete();setConfirmDelete(false)}} disabled={busy}><Trash size={16}/>Hapus data</button></div></section>:null}<div hidden={confirmDelete&&Boolean(onDelete)}>{children}</div></div>
     {busy&&<div className={s.dialogSavingOverlay} role="status" aria-live="polite">{progressLabel
       ? <div className={s.importProgress}><strong>{progressLabel}</strong><progress aria-label={progressLabel}/></div>
       : <span className={s.savingIndicator}>Menyimpan perubahan...</span>}</div>}
   </dialog>
 }
-export function ConfirmDialog({title,children,onClose,onConfirm,confirmLabel='Hapus data',busy=false,confirmDisabled=false}:{title:string;children:ReactNode;onClose:()=>void;onConfirm:()=>void;confirmLabel?:string;busy?:boolean;confirmDisabled?:boolean}){
+export function ConfirmDialog({title,children,onClose,onConfirm,confirmLabel='Hapus data',busy=false,confirmDisabled=false,danger=true}:{title:string;children:ReactNode;onClose:()=>void;onConfirm:()=>void;confirmLabel?:string;busy?:boolean;confirmDisabled?:boolean;danger?:boolean}){
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{const dialog=ref.current;dialog?.showModal();return()=>{dialog?.close()}},[])
-  return <dialog ref={ref} className={s.confirmDialog} aria-labelledby="report-confirm-title" onCancel={event=>{event.preventDefault();if(!busy)onClose()}}>
-    <h3 id="report-confirm-title">{title}</h3><div>{children}</div><div className={s.toolActions}><button className={s.button} type="button" onClick={onClose} disabled={busy}>Batal</button><button className={s.dangerButton} type="button" onClick={onConfirm} disabled={busy||confirmDisabled}><Trash size={16}/>{confirmLabel}</button></div>
+  return <dialog ref={ref} className={s.confirmDialog} aria-labelledby="report-confirm-title" onCancel={event=>{event.preventDefault();event.stopPropagation();if(!busy)onClose()}}>
+    <h3 id="report-confirm-title">{title}</h3><div>{children}</div><div className={s.toolActions}><button className={s.button} type="button" onClick={onClose} disabled={busy}>Batal</button><button className={danger?s.dangerButton:s.primaryButton} type="button" onClick={onConfirm} disabled={busy||confirmDisabled}>{danger&&<Trash size={16}/>}{confirmLabel}</button></div>
   </dialog>
 }
 const numeric=(value:string)=>value===''?null:Number(value)
@@ -42,11 +44,11 @@ export function AccountPanel({province,role,editable,canDelete,canSave,onChange,
       <label>Catatan peran<textarea rows={2} maxLength={3000} value={a.note} onChange={e=>onChange(p=>{p.accounts[role].note=e.target.value})}/></label>
       <div className={s.sectionHeader}><h3>Rincian akun</h3>{editable&&<button type="button" className={s.button} disabled={a.status!=='ada'} onClick={()=>onChange(p=>{p.accounts[role].details.push({id:crypto.randomUUID(),label:'',institution:'',email:'',note:''})})}><Plus size={16}/>Tambah akun</button>}</div>
       {!a.details.length&&<p className={s.quiet}>Rincian akun belum diisi. Data awal hanya mencatat status pembuatan akun.</p>}
-      {a.details.map((d,index)=><section key={d.id} className={s.detailBlock}><h4>Akun {index+1}</h4><div className={s.formRow}><label>Nama / label akun<input value={d.label} maxLength={160} onChange={e=>patchDetail(d.id,'label',e.target.value)}/></label><label>Instansi<input value={d.institution} maxLength={200} onChange={e=>patchDetail(d.id,'institution',e.target.value)}/></label></div><label>Email (opsional)<input type="email" value={d.email} maxLength={254} onChange={e=>patchDetail(d.id,'email',e.target.value)}/></label><label>Keterangan<textarea rows={2} value={d.note} maxLength={3000} onChange={e=>patchDetail(d.id,'note',e.target.value)}/></label>{canDelete&&<button className={s.textButton} type="button" onClick={()=>setDeleteDetailId(d.id)}>Hapus rincian akun ini</button>}{canDelete&&deleteDetailId===d.id&&<ConfirmDialog title="Hapus rincian akun?" onClose={()=>setDeleteDetailId('')} onConfirm={()=>{onChange(p=>{p.accounts[role].details=p.accounts[role].details.filter(item=>item.id!==d.id)});setDeleteDetailId('')}} confirmLabel="Hapus rincian"><p>Rincian akun ini akan dihapus dari draft.</p></ConfirmDialog>}</section>)}
+      {a.details.map((d,index)=><section key={d.id} className={s.detailBlock}><h4>Akun {index+1}</h4><div className={s.formRow}><label>Nama / label akun<input value={d.label} maxLength={160} onChange={e=>patchDetail(d.id,'label',e.target.value)}/></label><label>Instansi<input value={d.institution} maxLength={200} onChange={e=>patchDetail(d.id,'institution',e.target.value)}/></label></div><label>Email (opsional)<input type="email" value={d.email} maxLength={254} onChange={e=>patchDetail(d.id,'email',e.target.value)}/></label><label>Keterangan<textarea rows={2} value={d.note} maxLength={3000} onChange={e=>patchDetail(d.id,'note',e.target.value)}/></label>{canDelete&&<button className={s.textButton} type="button" onClick={()=>setDeleteDetailId(d.id)}>Hapus rincian akun ini</button>}{canDelete&&deleteDetailId===d.id&&<ConfirmDialog title="Hapus rincian akun?" onClose={()=>setDeleteDetailId('')} onConfirm={()=>{onChange(p=>{p.accounts[role].details=p.accounts[role].details.filter(item=>item.id!==d.id)});setDeleteDetailId('')}} confirmLabel="Hapus rincian"><p>Rincian akun ini akan dihapus dari draf.</p></ConfirmDialog>}</section>)}
     </fieldset>
     <p className={s.timestamp}>Terakhir diubah: {timeLabel(a.updatedAt)}.</p>
     {editable&&<div className={s.modalSave}>{saveMessage&&<p role={saveMessage.includes('tersimpan')?'status':'alert'} className={saveMessage.includes('tersimpan')?s.notice:s.error}>{saveMessage}</p>}{canDelete&&<button className={s.textDangerButton} type="button" disabled={saving||!(a.status!=='tc'||a.count!==null||a.details.length>0||a.note)} onClick={()=>setConfirmDelete(true)}><Trash size={16}/>Hapus data akun</button>}<button className={s.primaryButton} type="button" disabled={saving||!canSave} onClick={()=>void saveChanges()}>{saving?'Menyimpan...':'Simpan perubahan'}</button></div>}
-    {canDelete&&confirmDelete&&<ConfirmDialog title="Hapus data akun?" onClose={()=>setConfirmDelete(false)} onConfirm={()=>{onChange(p=>{const account=p.accounts[role];account.status='tc';account.count=null;account.details=[];account.note='' });setConfirmDelete(false);setSaveMessage('Data dihapus dari draft. Pilih Simpan perubahan untuk menerapkan.')}} confirmLabel="Hapus data"><p>Data akun ini akan dihapus dari draft dan statusnya kembali menjadi T/C.</p></ConfirmDialog>}
+    {canDelete&&confirmDelete&&<ConfirmDialog title="Hapus data akun?" onClose={()=>setConfirmDelete(false)} onConfirm={()=>{onChange(p=>{const account=p.accounts[role];account.status='tc';account.count=null;account.details=[];account.note='' });setConfirmDelete(false);setSaveMessage('Data dihapus dari draf. Pilih Simpan perubahan untuk menerapkan.')}} confirmLabel="Hapus data"><p>Data akun ini akan dihapus dari draf dan statusnya kembali menjadi T/C.</p></ConfirmDialog>}
   </>
 }
 type EvidenceProps={pkg:ReportPackage;onChange?:(update:(pkg:ReportPackage)=>void)=>void}
@@ -93,11 +95,6 @@ function PackageNoteField(props:{value:string;required:boolean;onChange?:(value:
     <textarea rows={2} maxLength={3000} value={props.value} required={props.required} placeholder="Tulis catatan baru (opsional)" onChange={event=>props.onChange?.(event.target.value)}/>
   </label>
 }
-function PackageSectionHeading({title,editing,editable,onEdit,onCancel}:{title:string;editing:boolean;editable:boolean;onEdit:()=>void;onCancel:()=>void}){
-  return <div className={s.packageSectionHeading}><h3>{title}</h3>{editable&&(editing
-    ?<button type="button" className={s.packageSectionCancel} aria-label={`Batalkan edit ${title.toLowerCase()}`} title="Batal edit" onClick={onCancel}><X size={15}/></button>
-    :<button type="button" className={s.packageSectionEdit} aria-label={`Edit ${title.toLowerCase()}`} title={`Edit ${title.toLowerCase()}`} onClick={onEdit}><PencilSimple size={15}/></button>)}</div>
-}
 function PackageNoteTimeline({pkg}:{pkg:ReportPackage}){
   if(!pkg.noteHistory?.length)return null
   return <section className={s.packageNoteTimeline} aria-label="Riwayat catatan paket"><h4>Riwayat catatan</h4><ol>{pkg.noteHistory.slice().reverse().map(entry=><li key={entry.id}><time>{entry.createdAt?timeLabel(entry.createdAt):'Tanggal catatan lama tidak tersedia'}</time><p>{entry.text}</p></li>)}</ol></section>
@@ -116,7 +113,7 @@ function EvidenceUrl({pkg,onChange}:EvidenceProps){
   return onChange?<input className={s.evidenceUrlInput} type="url" inputMode="url" value={pkg.evidenceUrl} maxLength={PACKAGE_EVIDENCE_URL_LIMIT}
     aria-label={`URL bukti dukung ${pkg.name||'paket baru'}`} aria-invalid={!!pkg.evidenceUrl.trim()&&!href} placeholder="https://"
     onChange={event=>{const value=event.target.value;onChange(item=>{item.evidenceUrl=value})}}/>
-    :href?<a className={s.evidenceLink} href={href} target="_blank" rel="noopener noreferrer">Buka bukti dukung<span className={s.srOnly}>{` ${pkg.name} (tab baru)`}</span></a>:<span className={s.quiet}>—</span>
+    :href?<a className={s.evidenceLink} href={href} target="_blank" rel="noopener noreferrer">Buka bukti dukung<span className={s.srOnly}>{` ${pkg.name} (tab baru)`}</span></a>:<span className={s.quiet}>-</span>
 }
 function PackageEvidenceFields(props:EvidenceProps){
   return <div className={s.packageEvidenceFields}>
@@ -133,33 +130,15 @@ function PackagePic({pkg,onChange}:EvidenceProps){
         onChange={event=>{const value=event.target.value;onChange(item=>{item.picPhone=value})}}/></label>
     </>:pkg.picName&&pkg.picPhone?<>
       <strong>{pkg.picName}</strong><a className={s.evidenceLink} href={`tel:${pkg.picPhone.replace(/[^+\d]/g,'')}`}>{pkg.picPhone}</a>
-    </>:<span className={s.quiet}>—</span>}
+    </>:<span className={s.quiet}>-</span>}
   </div>
 }
-export function PackagePanel({pkg,editable,canSave,onChange,onSave}:{pkg:ReportPackage;editable:boolean;canSave:boolean;onChange:(update:(pkg:ReportPackage)=>void)=>void;onSave:(note?:string)=>Promise<void>}){
+export function PackagePanel({pkg,editable,canSave,onChange,onSave,onNoteDraft}:{pkg:ReportPackage;editable:boolean;canSave:boolean;onChange:(update:(pkg:ReportPackage)=>void)=>void;onSave:(note?:string)=>Promise<void>;onNoteDraft:(pending:boolean)=>void}){
   const [saving,setSaving]=useState(false),[message,setMessage]=useState(''),[noteDraft,setNoteDraft]=useState('')
-  const [editingSections,setEditingSections]=useState(()=>({details:!pkg.createdAt,pic:!pkg.createdAt||(!pkg.picName&&!pkg.picPhone),evidence:!pkg.createdAt||(!pkg.evidenceChecked&&!pkg.evidenceUrl)}))
-  const [sectionSnapshots,setSectionSnapshots]=useState<{details?:{name:string;environment:ReportPackage['environment']};pic?:{picName:string;picPhone:string};evidence?:{evidenceChecked:boolean;evidenceUrl:string}}>({})
-  const persisted=Boolean(pkg.createdAt)
-  const detailsEditing=editable&&editingSections.details
-  const picEditing=editable&&editingSections.pic
-  const evidenceEditing=editable&&editingSections.evidence
-  function editSection(section:'details'|'pic'|'evidence'){
-    setSectionSnapshots(current=>({...current,[section]:section==='details'?{name:pkg.name,environment:pkg.environment}:section==='pic'?{picName:pkg.picName,picPhone:pkg.picPhone}:{evidenceChecked:pkg.evidenceChecked,evidenceUrl:pkg.evidenceUrl}}))
-    setEditingSections(current=>({...current,[section]:true}))
-  }
-  function cancelSection(section:'details'|'pic'|'evidence'){
-    const original=sectionSnapshots[section]
-    if(original)onChange(item=>{
-      if(section==='details'&&'name'in original){item.name=original.name;item.environment=original.environment}
-      if(section==='pic'&&'picName'in original){item.picName=original.picName;item.picPhone=original.picPhone}
-      if(section==='evidence'&&'evidenceChecked'in original){item.evidenceChecked=original.evidenceChecked;item.evidenceUrl=original.evidenceUrl}
-    })
-    setEditingSections(current=>({...current,[section]:false}))
-    setSectionSnapshots(current=>{const next={...current};delete next[section];return next})
-  }
+  const hasNoteDraft=Boolean(noteDraft.trim())
+  useEffect(()=>{onNoteDraft(hasNoteDraft);return()=>onNoteDraft(false)},[hasNoteDraft,onNoteDraft])
   const noteRequired=pkg.active&&packageConfirmationStatus(pkg)!=='confirmed'&&!pkg.note.trim()
-  async function saveChanges(){setSaving(true);setMessage('');try{await onSave(noteDraft.trim()||undefined);setNoteDraft('');setEditingSections({details:false,pic:false,evidence:false});setSectionSnapshots({});setMessage('Perubahan tersimpan.')}catch(error){setMessage(error instanceof Error?error.message:'Perubahan belum dapat disimpan.')}finally{setSaving(false)}}
+  async function saveChanges(){setSaving(true);setMessage('');try{await onSave(noteDraft.trim()||undefined);setNoteDraft('');setMessage('Perubahan tersimpan.')}catch(error){setMessage(error instanceof Error?error.message:'Perubahan belum dapat disimpan.')}finally{setSaving(false)}}
   return <>
     {pkg.active&&<div className={`${s.packageDossierMeta} ${s.packageDossierSummaryBox}`}>
       <div className={s.packageDossierSummaryStatus}>{pkg.environment&&<PackageEnvironmentBadge environment={pkg.environment}/>}</div>
@@ -171,39 +150,42 @@ export function PackagePanel({pkg,editable,canSave,onChange,onSave}:{pkg:ReportP
       <div className={s.packageDossierGrid}>
         <div className={s.packageDossierMain}>
           <section className={s.packageDossierSection}>
-            <PackageSectionHeading title="Rincian pekerjaan" editing={detailsEditing} editable={editable&&persisted} onEdit={()=>editSection('details')} onCancel={()=>cancelSection('details')}/>
-            {detailsEditing?<><label>Nama paket<input value={pkg.name} maxLength={240} onChange={event=>onChange(item=>{setPackageName(item,event.target.value)})}/></label><PackageEnvironmentField pkg={pkg} onChange={onChange}/></>:<><p className={s.packageDossierValue}>{pkg.name}</p><div className={s.packageDossierInlineValue}><span>Lingkungan paket</span>{pkg.environment?<PackageEnvironmentBadge environment={pkg.environment}/>:<span>Belum ditentukan</span>}</div></>}
+            <h3>Rincian pekerjaan</h3>
+            {editable?<><label>Nama paket<input value={pkg.name} maxLength={240} onChange={event=>onChange(item=>{setPackageName(item,event.target.value)})}/></label><PackageEnvironmentField pkg={pkg} onChange={onChange}/></>:<><p className={s.packageDossierValue}>{pkg.name}</p><div className={s.packageDossierInlineValue}><span>Lingkungan paket</span>{pkg.environment?<PackageEnvironmentBadge environment={pkg.environment}/>:<span>Belum ditentukan</span>}</div></>}
             {pkg.active&&pkg.confirmed&&<div className={s.packageStageList} aria-label="Progres tahap 4">{STEPS.map(step=><div className={s.packageStageRow} key={step}><span>{STEP_LABELS[step]}</span><strong className={pkg[step]==='selesai'?s.complete:pkg[step]==='proses'?s.incomplete:s.packageStageNone}>{pkg[step]==='selesai'?'Selesai':pkg[step]==='proses'?'Proses':'-'}</strong></div>)}</div>}
           </section>
           {pkg.active&&<section className={s.packageDossierSection}><PackageNoteField value={noteDraft} required={noteRequired} onChange={editable?setNoteDraft:undefined}/><PackageNoteTimeline pkg={pkg}/></section>}
         </div>
         {pkg.active&&<aside className={s.packageDossierAside}>
-          <section className={s.packageDossierSection}><PackageSectionHeading title="Penanggung jawab" editing={picEditing} editable={editable&&persisted} onEdit={()=>editSection('pic')} onCancel={()=>cancelSection('pic')}/>{picEditing?<PackagePic pkg={pkg} onChange={onChange}/>:<div className={s.packageDossierValueGroup}><strong>{pkg.picName||'Belum ada PIC'}</strong>{pkg.picPhone&&<a className={s.evidenceLink} href={`tel:${pkg.picPhone.replace(/[^+\d]/g,'')}`}>{pkg.picPhone}</a>}</div>}</section>
-          <section className={s.packageDossierSection}><PackageSectionHeading title="Bukti dukung" editing={evidenceEditing} editable={editable&&persisted} onEdit={()=>editSection('evidence')} onCancel={()=>cancelSection('evidence')}/>{evidenceEditing?<PackageEvidenceFields pkg={pkg} onChange={onChange}/>:<div className={s.packageDossierValueGroup}><span className={s.evidenceStatus} data-checked={pkg.evidenceChecked}>{pkg.evidenceChecked?'Bukti dukung terkumpul':'Belum ada bukti dukung'}</span>{packageEvidenceLink(pkg.evidenceUrl)?<a className={s.evidenceLink} href={packageEvidenceLink(pkg.evidenceUrl)!} target="_blank" rel="noopener noreferrer">{pkg.evidenceUrl}</a>:<small className={s.quiet}>URL belum dicantumkan</small>}</div>}</section>
+          <section className={s.packageDossierSection}><h3>Penanggung jawab</h3>{editable?<PackagePic pkg={pkg} onChange={onChange}/>:<div className={s.packageDossierValueGroup}><strong>{pkg.picName||'Belum ada PIC'}</strong>{pkg.picPhone&&<a className={s.evidenceLink} href={`tel:${pkg.picPhone.replace(/[^+\d]/g,'')}`}>{pkg.picPhone}</a>}</div>}</section>
+          <section className={s.packageDossierSection}><h3>Bukti dukung</h3>{editable?<PackageEvidenceFields pkg={pkg} onChange={onChange}/>:<div className={s.packageDossierValueGroup}><span className={s.evidenceStatus} data-checked={pkg.evidenceChecked}>{pkg.evidenceChecked?'Bukti dukung terkumpul':'Belum ada bukti dukung'}</span>{packageEvidenceLink(pkg.evidenceUrl)?<a className={s.evidenceLink} href={packageEvidenceLink(pkg.evidenceUrl)!} target="_blank" rel="noopener noreferrer">{pkg.evidenceUrl}</a>:<small className={s.quiet}>URL belum dicantumkan</small>}</div>}</section>
         </aside>}
       </div>
     </fieldset>
-    {editable&&<div className={s.modalSave}>{message&&<p role={message.includes('tersimpan')?'status':'alert'} className={message.includes('tersimpan')?s.notice:s.error}>{message}</p>}<button className={s.primaryButton} type="button" disabled={saving||(!canSave&&!noteDraft.trim())||(noteRequired&&!noteDraft.trim())} onClick={()=>void saveChanges()}>{saving?'Menyimpan...':'Simpan perubahan'}</button></div>}
+    {editable&&<div className={s.modalSave}>{message&&<p role={message.includes('tersimpan')?'status':'alert'} className={message.includes('tersimpan')?s.notice:s.error}>{message}</p>}<button className={s.primaryButton} type="button" disabled={saving||(!canSave&&!hasNoteDraft)||(noteRequired&&!hasNoteDraft)} onClick={()=>void saveChanges()}>{saving?'Menyimpan...':'Simpan perubahan'}</button></div>}
   </>
 }
-export function ProvincePanel({province,editable,canDelete,canSave,onChange,onSaveNotes,onSaveChanges}:{province:ProvinceReport;editable:boolean;canDelete:boolean;canSave:boolean;onChange:(update:(p:ProvinceReport)=>void)=>void;onSaveNotes:(provinceId:string,analysis:string,followUp:string)=>Promise<void>;onSaveChanges:()=>Promise<void>}) {
+export function ProvincePanel({province,editable,canDelete,canSave,onChange,onSaveNotes,onSaveChanges,onNoteDraft}:{onNoteDraft:(pending:boolean)=>void;province:ProvinceReport;editable:boolean;canDelete:boolean;canSave:boolean;onChange:(update:(p:ProvinceReport)=>void)=>void;onSaveNotes:(provinceId:string,analysis:string,followUp:string)=>Promise<void>;onSaveChanges:()=>Promise<void>}) {
   const {totalPackages,integratedPackages}=provinceSummary(province)
   const activePackages=province.packages.filter(pkg=>pkg.active)
   const inactivePackages=province.packages.filter(pkg=>!pkg.active)
   const [newPackageId,setNewPackageId]=useState('')
   const [archiveId,setArchiveId]=useState('')
   const [archiveReason,setArchiveReason]=useState('')
-  const [analysis,setAnalysis]=useState(''),[followUp,setFollowUp]=useState(''),[noteError,setNoteError]=useState(''),[noteStatus,setNoteStatus]=useState(''),[savingNote,setSavingNote]=useState(false)
+  const [analysis,setAnalysis]=useState(''),[followUp,setFollowUp]=useState('')
+  const hasNote=Boolean(analysis.trim()||followUp.trim())
+  useEffect(()=>{onNoteDraft(hasNote);return()=>onNoteDraft(false)},[hasNote,onNoteDraft])
   const [savingChanges,setSavingChanges]=useState(false),[changeMessage,setChangeMessage]=useState('')
   const notesHistory=province.notesHistory||[]
   const archivePackage=province.packages.find(pkg=>pkg.id===archiveId)
-  async function saveNote(){
-    const nextAnalysis=analysis.trim(),nextFollowUp=followUp.trim()
-    if(!nextAnalysis&&!nextFollowUp){setNoteError('Isi analisis/kendala atau tindak lanjut terlebih dahulu.');return}
-    setSavingNote(true);setNoteError('');setNoteStatus('')
-    try{await onSaveNotes(province.id,nextAnalysis,nextFollowUp);setAnalysis('');setFollowUp('');setNoteStatus('Catatan berhasil ditambahkan.')}catch(error){setNoteError(error instanceof Error?error.message:'Catatan belum dapat disimpan.')}finally{setSavingNote(false)}
+  async function saveChanges(){
+    setSavingChanges(true);setChangeMessage('')
+    try{
+      if(hasNote){await onSaveNotes(province.id,analysis.trim(),followUp.trim());setAnalysis('');setFollowUp('')}
+      else await onSaveChanges()
+      setChangeMessage('Perubahan tersimpan.')
+    }catch(error){setChangeMessage(error instanceof Error?error.message:'Perubahan belum dapat disimpan.')}finally{setSavingChanges(false)}
   }
-  async function saveChanges(){setSavingChanges(true);setChangeMessage('');try{await onSaveChanges();setChangeMessage('Perubahan tersimpan.')}catch(error){setChangeMessage(error instanceof Error?error.message:'Perubahan belum dapat disimpan.')}finally{setSavingChanges(false)}}
   function addPackage(){
     const pkg=newPackage('')
     onChange(p=>{p.packages.push(pkg)})
@@ -270,21 +252,16 @@ export function ProvincePanel({province,editable,canDelete,canSave,onChange,onSa
       <div className={s.packageMetrics} aria-label="Ringkasan paket"><article><span>Paket aktif terkonfirmasi</span><strong>{totalPackages}</strong></article><article><span>Siap integrasi SIPD</span><strong>{integratedPackages}</strong><small>Termasuk paket yang sudah diterima SIPD</small></article></div>
       <div className={s.sectionHeader}><h3>Paket aktif</h3>{editable&&<button type="button" className={s.button} onClick={addPackage}><Plus size={16}/>Tambah paket</button>}</div>
       {activePackages.length?activePackages.map(renderPackage):<p className={s.emptyDetail}>Belum ada paket aktif. {editable&&'Pilih Tambah paket untuk mulai mengisi.'}</p>}
-      {(editable||savingChanges)&&<div className={s.modalSave}>
-        {changeMessage&&<p role={changeMessage.includes('tersimpan')?'status':'alert'} className={changeMessage.includes('tersimpan')?s.notice:s.error}>{changeMessage}</p>}
-        <button className={s.primaryButton} type="button" disabled={savingChanges||savingNote||!canSave} onClick={()=>void saveChanges()}>{savingChanges?'Menyimpan...':'Simpan perubahan'}</button>
-      </div>}
       {!!inactivePackages.length&&<>
         <div className={s.sectionHeader}><h3>Paket nonaktif</h3></div>
         {inactivePackages.map(renderPackage)}
       </>}
-      {(editable||savingNote)&&<details className={s.noteComposer}>
+      {(editable||savingChanges)&&<details className={s.noteComposer}>
         <summary className={s.modalDisclosureSummary}>Tambah catatan<CaretDown aria-hidden="true" size={16}/></summary>
         <div className={s.modalDisclosureBody}>
-          <label>Analisis / kendala<textarea rows={3} maxLength={3000} value={analysis} onChange={e=>{setAnalysis(e.target.value);setNoteStatus('')}} placeholder="Tulis analisis atau kendala" disabled={savingNote}/></label>
-          <label>Tindak lanjut<textarea rows={3} maxLength={3000} value={followUp} onChange={e=>{setFollowUp(e.target.value);setNoteStatus('')}} placeholder="Tulis tindak lanjut" disabled={savingNote}/></label>
-          {noteError&&<p role="alert" className={s.error}>{noteError}</p>}{noteStatus&&<p role="status" className={s.notice}>{noteStatus}</p>}
-          <div><button className={s.primaryButton} type="button" onClick={()=>void saveNote()} disabled={savingNote||(!analysis.trim()&&!followUp.trim())}>{savingNote?'Menyimpan...':'Simpan catatan'}</button></div>
+          <label>Analisis / kendala<textarea rows={3} maxLength={3000} value={analysis} onChange={e=>setAnalysis(e.target.value)} placeholder="Tulis analisis atau kendala" disabled={savingChanges}/></label>
+          <label>Tindak lanjut<textarea rows={3} maxLength={3000} value={followUp} onChange={e=>setFollowUp(e.target.value)} placeholder="Tulis tindak lanjut" disabled={savingChanges}/></label>
+          <small className={s.quiet}>Catatan masuk riwayat saat Anda memilih Simpan perubahan.</small>
         </div>
       </details>}
       <section className={s.noteHistory} aria-label="Riwayat catatan"><h3>Riwayat catatan</h3>
@@ -305,9 +282,13 @@ export function ProvincePanel({province,editable,canDelete,canSave,onChange,onSa
         })
         setArchiveId('')
       }}>
-      {!archivePackage.active&&archivePackage.createdAt?<p>Paket nonaktif akan dihapus permanen dari laporan beserta riwayatnya. Tindakan ini tidak dapat dibatalkan.</p>:archivePackage.createdAt?<label>Alasan penonaktifan (wajib)<input value={archiveReason} maxLength={3000} onChange={event=>setArchiveReason(event.target.value)}/></label>:<p>Paket baru akan dihapus dari draft.</p>}
+      {!archivePackage.active&&archivePackage.createdAt?<p>Paket nonaktif akan dihapus permanen dari laporan beserta riwayatnya. Tindakan ini tidak dapat dibatalkan.</p>:archivePackage.createdAt?<label>Alasan penonaktifan (wajib)<input value={archiveReason} maxLength={3000} onChange={event=>setArchiveReason(event.target.value)}/></label>:<p>Paket baru akan dihapus dari draf.</p>}
     </ConfirmDialog>}
     <p className={s.quiet}>Alur paket terkonfirmasi: PU → BPKAD → APIP. Jika dikembalikan untuk perbaikan, proses dimulai lagi dari PU.</p>
+    {(editable||savingChanges)&&<div className={s.modalSave}>
+      {changeMessage&&<p role={changeMessage.includes('tersimpan')?'status':'alert'} className={changeMessage.includes('tersimpan')?s.notice:s.error}>{changeMessage}</p>}
+      <button className={s.primaryButton} type="button" disabled={savingChanges||(!canSave&&!hasNote)} onClick={()=>void saveChanges()}>{savingChanges?'Menyimpan...':'Simpan perubahan'}</button>
+    </div>}
   </>
 }
 export function AccessPanel({onSave}:{onSave:(body:{adminPin?:string;userPin?:string})=>Promise<void>}) {
