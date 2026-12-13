@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinTrack: tiga arah revamp (data contoh)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,ROND@6..144,400..800,0..100&family=Overpass:wght@400..800&family=Roboto+Flex:opsz,wght@8..144,400..800&family=Roboto+Mono:wght@400..600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0,0&icon_names=account_balance,account_balance_wallet,add,arrow_downward,arrow_forward,arrow_upward,bolt,credit_card,flag,home,payments,person,pie_chart,restaurant,shopping_basket,swap_horiz&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9dbe0;color:#17191d;font:16px/1.5 'Roboto Flex',system-ui,sans-serif;padding:40px 24px 80px}
+.page{max-width:880px;margin:0 auto}
+.page>header h1{font-size:30px;letter-spacing:-.02em;line-height:1.15}
+.page>header p{margin-top:8px;max-width:68ch;color:#3b3f46}
+.page>header nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.page>header a{min-height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:999px;background:#fff;color:#17191d;text-decoration:none;font-weight:600;font-size:14px}
+.page>header a:hover{background:#eef0f4}
+a:focus-visible{outline:3px solid #17191d;outline-offset:2px}
+.dir{margin-top:56px;scroll-margin-top:24px}
+.dir h2{font-size:24px;letter-spacing:-.015em}
+.dir>p{max-width:68ch;color:#3b3f46;margin-top:6px}
+.pair{display:flex;flex-wrap:wrap;gap:24px;margin-top:20px;justify-content:center}
+.pair figure{width:390px;max-width:100%}
+figcaption{font-size:13px;font-weight:600;margin-bottom:8px}
+dl{display:grid;grid-template-columns:120px 1fr;gap:6px 16px;margin-top:20px;font-size:14px}
+dt{font-weight:700}dd{color:#33373d}
+
+.phone{width:100%;border-radius:36px;overflow:hidden;background:var(--surface);color:var(--on);display:flex;flex-direction:column;box-shadow:0 12px 32px rgb(20 24 32 / .18);font-variant-numeric:tabular-nums}
+.ms{font-family:'Material Symbols Rounded';font-size:22px;line-height:1;font-weight:normal;font-style:normal;white-space:nowrap;direction:ltr;-webkit-font-feature-settings:'liga';font-feature-settings:'liga';user-select:none;width:22px;overflow:hidden;flex:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top h3{font-size:18px;font-weight:700;line-height:1.3}
+.top .date{font-size:12px}
+.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.sec{padding:0 20px;margin-top:28px}
+.sec h4{font-size:17px;font-weight:700;margin-bottom:12px}
+.navbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;margin-top:28px;padding:10px 6px 14px;background:var(--container)}
+.navbar span.item{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--on-var)}
+.navbar .pill{width:56px;height:32px;border-radius:16px;display:grid;place-items:center}
+.navbar .item.on{color:var(--on);font-weight:700}
+.navbar .item.on .pill{background:var(--pc);color:var(--on-pc)}
+.navbar .fab{width:56px;height:56px;border-radius:18px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0}
+.row .grow{flex:1;min-width:0}
+.row b{display:block;font-size:14px;font-weight:600}
+.row small{display:block;font-size:12px;color:var(--on-var)}
+.amt{font-weight:700;font-size:14px;white-space:nowrap}
+.in{color:var(--income)}.debt{color:var(--debt)}
+
+/* 1. Jalur */
+.d1{font-family:'Overpass',sans-serif;--surface:#f8f9ff;--container:#eaedf7;--card:#fff;--on:#181c22;--on-var:#434750;--outline:#c3c6d0;--primary:#00458f;--on-primary:#fff;--pc:#d6e3ff;--on-pc:#001b3e;--band:#00458f;--on-band:#fff;--band-var:#d6e3ff;--line:#0061c2;--debt:#b3261e;--income:#0b6b3f}
+.d1[data-theme=dark]{--surface:#101318;--container:#1c2027;--card:#181c22;--on:#e3e4ec;--on-var:#c3c6d0;--outline:#43474f;--primary:#aac7ff;--on-primary:#002f64;--pc:#17477f;--on-pc:#d6e3ff;--band:#12335c;--on-band:#eaf1ff;--band-var:#c2d6fa;--line:#8ab6ff;--debt:#ffb4ab;--income:#7fd8a4}
+.d1 .band{background:var(--band);color:var(--on-band);padding:24px 20px 56px}
+.d1 .band .date{color:var(--band-var)}
+.d1 .band .avatar{background:rgb(255 255 255 / .14)}
+.d1 .net{margin-top:24px}
+.d1 .net span{font-size:14px;color:var(--band-var)}
+.d1 .net strong{display:block;font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.d1 .net em{font-style:normal;font-size:13px;color:var(--band-var)}
+.d1 .map{margin:-36px 14px 0;background:var(--card);border-radius:24px;padding:14px 18px;box-shadow:0 6px 18px rgb(10 30 70 / .12);list-style:none}
+.d1 .map li{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;min-height:52px;position:relative}
+.d1 .map li::before{content:'';position:absolute;left:11px;top:0;bottom:0;width:6px;background:var(--line)}
+.d1 .map li:first-child::before{top:50%}
+.d1 .map li:last-child::before{bottom:50%}
+.d1 .map li.debtline::before{background:repeating-linear-gradient(var(--debt) 0 6px,transparent 6px 10px)}
+.d1 .node{width:20px;height:20px;border-radius:50%;background:var(--card);border:5px solid var(--line);margin-left:4px;position:relative}
+.d1 .debtline .node{border-color:var(--debt)}
+.d1 .hub .node{width:28px;height:18px;border-radius:9px;border:4px solid var(--on);margin-left:0}
+.d1 .map b{font-size:15px;font-weight:600}
+.d1 .map small{display:block;font-size:12px;color:var(--on-var)}
+.d1 .map .v{font-weight:700;font-size:15px}
+.d1 .map .hub b,.d1 .map .hub .v{font-weight:800}
+.d1 .trip{display:flex;align-items:center;gap:6px}
+.d1 .trip .ms{font-size:16px;width:16px}
+.d1 .list{border-top:1px solid var(--outline)}
+.d1 .list .row{border-bottom:1px solid var(--outline)}
+.d1 .lead{width:40px;height:40px;border-radius:12px;background:var(--container);display:grid;place-items:center}
+.d1 .bar{height:10px;border-radius:5px;background:var(--pc);margin:8px 0 6px;overflow:hidden}
+.d1 .bar i{display:block;height:100%;width:85%;background:var(--line)}
+.d1 .meta{display:flex;justify-content:space-between;font-size:13px}
+
+/* 2. Buku Tabungan */
+.d2{font-family:'Roboto Flex',sans-serif;--surface:#f4fbf8;--container:#e4ebe8;--on:#161d1b;--on-var:#3f4946;--outline:#bec9c5;--primary:#006a62;--on-primary:#fff;--pc:#9cf2e6;--on-pc:#00201d;--cover:#00504a;--on-cover:#fff;--cover-var:#b6ece4;--debt:#a8241c;--income:#0b6b3f;--brass:#ffdea1;--on-brass:#261900}
+.d2[data-theme=dark]{--surface:#0e1513;--container:#1a211f;--on:#dde4e1;--on-var:#bec9c5;--outline:#3f4946;--primary:#80d5ca;--on-primary:#003732;--pc:#005049;--on-pc:#9cf2e6;--cover:#003d38;--on-cover:#e2fffa;--cover-var:#a5ded5;--debt:#ffb4ab;--income:#7fd8a4;--brass:#5c4300;--on-brass:#ffdea1}
+.d2 .cover{background:var(--cover);color:var(--on-cover);padding:24px 20px 24px;border-radius:0 0 28px 28px}
+.d2 .cover .date{color:var(--cover-var)}
+.d2 .cover .avatar{background:var(--brass);color:var(--on-brass)}
+.d2 .net{margin-top:24px}
+.d2 .net span,.d2 .split span{font-size:13px;color:var(--cover-var)}
+.d2 .net strong{display:block;font:600 36px/1.25 'Roboto Mono',monospace;letter-spacing:-.03em}
+.d2 .split{display:flex;gap:32px;margin-top:14px}
+.d2 .split b{display:block;font:500 15px 'Roboto Mono',monospace}
+.d2 .chips{display:flex;gap:8px;padding:0 20px;margin-top:20px;overflow:hidden}
+.d2 .chip{min-height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;border-radius:12px;border:1px solid var(--outline);font-size:14px;font-weight:600;white-space:nowrap}
+.d2 .chip.on{background:var(--pc);color:var(--on-pc);border-color:transparent}
+.d2 .balance{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.d2 .balance strong{font:600 20px 'Roboto Mono',monospace}
+.d2 svg{display:block;width:100%;height:84px;margin-top:4px}
+.d2 .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--on-var)}
+.d2 table{width:100%;border-collapse:collapse;font-size:13px}
+.d2 th{text-align:left;font-weight:600;font-size:12px;color:var(--on-var);padding:0 0 8px}
+.d2 th.r,.d2 td.r{text-align:right}
+.d2 td{padding:12px 0;border-top:1px solid var(--outline);vertical-align:top}
+.d2 td b{display:block;font-size:14px;font-weight:600}
+.d2 td small{display:block;color:var(--on-var);font-size:12px}
+.d2 td.r{font:500 13px 'Roboto Mono',monospace;white-space:nowrap;padding-left:10px}
+.d2 td.r small{font:400 12px 'Roboto Mono',monospace}
+.d2 .navbar .fab{border-radius:50%}
+
+/* 3. Expressive */
+.d3{font-family:'Google Sans Flex','Roboto Flex',sans-serif;font-variation-settings:'ROND' 100;--surface:#fff8f9;--container:#f8e8ee;--on:#22191d;--on-var:#514349;--outline:#d6c1c9;--primary:#9c2766;--on-primary:#fff;--pc:#ffd8e7;--on-pc:#3d0024;--tc:#ffdea1;--on-tc:#261900;--sc:#d2e4ff;--on-sc:#001c38;--debt:#ba1a1a;--income:#0b6b3f}
+.d3[data-theme=dark]{--surface:#191115;--container:#261d21;--on:#efdfe4;--on-var:#d6c1c9;--outline:#514349;--primary:#ffafd3;--on-primary:#5f0a3c;--pc:#7e0d4f;--on-pc:#ffd8e7;--tc:#5c4300;--on-tc:#ffdea1;--sc:#1c4875;--on-sc:#d2e4ff;--debt:#ffb4ab;--income:#7fd8a4}
+.d3 .head{padding:24px 20px 0}
+.d3 .head .date{color:var(--on-var)}
+.d3 .avatar{background:var(--sc);color:var(--on-sc)}
+.d3 .hero{position:relative;width:340px;max-width:92%;aspect-ratio:1/.86;margin:16px auto 0;display:grid;place-items:center;text-align:center;color:var(--on-pc)}
+.d3 .hero svg{position:absolute;inset:0;width:100%;height:100%;fill:var(--pc)}
+.d3 .hero div{position:relative}
+.d3 .hero span{font-size:15px;font-weight:500}
+.d3 .hero strong{display:block;font-size:40px;font-weight:800;letter-spacing:-.025em;line-height:1.2}
+.d3 .hero em{font-style:normal;display:inline-block;margin-top:8px;padding:6px 14px;border-radius:999px;background:var(--surface);color:var(--on);font-size:13px;font-weight:600}
+.d3 .group{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 20px;margin-top:16px}
+.d3 .group div{background:var(--container);padding:14px 16px;border-radius:28px 10px 10px 28px}
+.d3 .group div+div{border-radius:10px 28px 28px 10px}
+.d3 .group span{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--on-var)}
+.d3 .group b{display:block;font-size:19px;font-weight:700;margin-top:2px}
+.d3 .wallets .row{background:var(--container);border-radius:6px;padding:10px 14px;margin-bottom:3px;min-height:68px}
+.d3 .wallets .row:first-of-type{border-radius:24px 24px 6px 6px}
+.d3 .wallets .row:last-of-type{border-radius:6px 6px 24px 24px}
+.d3 .shape{width:48px;height:48px;display:grid;place-items:center;flex:none}
+.d3 .sq{border-radius:14px;background:var(--sc);color:var(--on-sc)}
+.d3 .ci{border-radius:50%;background:var(--tc);color:var(--on-tc)}
+.d3 .le{border-radius:24px 8px;background:var(--pc);color:var(--on-pc)}
+.d3 .di{border-radius:8px;transform:rotate(45deg) scale(.82);background:var(--debt);color:var(--surface)}
+.d3 .di .ms{transform:rotate(-45deg)}
+.d3 .budget{background:var(--container);border-radius:24px;padding:18px}
+.d3 .budget .meta{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.d3 .budget svg{display:block;width:100%;height:20px;margin:8px 0 4px;fill:none;stroke-width:6;stroke-linecap:round}
+.d3 .budget small{font-size:13px;color:var(--on-var)}
+.d3 .navbar .fab{border-radius:20px;width:64px;height:64px}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>FinTrack: tiga arah revamp</h1>
+  <p>Semua berbasis Google Material Design 3 (peran warna tonal, mode terang dan gelap, Material Symbols). Navigasi bawah lima posisi dan kanvas mobile dipertahankan. Semua nama dan angka adalah data contoh. Layar ini gambar statis, bukan aplikasi.</p>
+  <nav aria-label="Arah desain"><a href="#jalur">1. Jalur</a><a href="#buku">2. Buku Tabungan</a><a href="#expressive">3. Expressive</a></nav>
+</header>
+<main>
+<section class="dir" id="jalur">
+  <h2>1. Jalur</h2>
+  <p>Posisi uang dibaca seperti peta rute: tiap dompet satu stasiun, utang satu jalur putus-putus, ujungnya aset bersih.</p>
+  <div class="pair" data-dir="t1"></div>
+  <dl><dt>Ciri khas</dt><dd>Peta jalur menjelaskan dari mana angka aset bersih berasal.</dd><dt>Font</dt><dd>Overpass, turunan huruf rambu jalan.</dd><dt>Risiko</dt><dd>Dompet lebih dari 6 membuat peta panjang. Perlu dilipat.</dd></dl>
+</section>
+<section class="dir" id="buku">
+  <h2>2. Buku Tabungan</h2>
+  <p>Sampul berisi posisi uang, lalu mutasi dengan saldo berjalan seperti cetakan buku tabungan.</p>
+  <div class="pair" data-dir="t2"></div>
+  <dl><dt>Ciri khas</dt><dd>Kolom saldo setelah setiap transaksi, plus grafik saldo per dompet.</dd><dt>Font</dt><dd>Roboto Flex, angka Roboto Mono agar lurus per kolom.</dd><dt>Risiko</dt><dd>Saldo berjalan belum ada di data saat ini. Perlu hitungan di server.</dd></dl>
+</section>
+<section class="dir" id="expressive">
+  <h2>3. Expressive</h2>
+  <p>Material 3 Expressive dimainkan penuh: bentuk besar untuk angka utama, bentuk berbeda untuk tiap jenis dompet, progress bergelombang untuk budget.</p>
+  <div class="pair" data-dir="t3"></div>
+  <dl><dt>Ciri khas</dt><dd>Bentuk menandai jenis dompet: kotak rekening, bulat tunai, daun e-wallet, wajik utang.</dd><dt>Font</dt><dd>Google Sans Flex, sumbu membulat.</dd><dt>Risiko</dt><dd>Paling dekat dengan aplikasi Google. Komponen Expressive untuk web harus ditulis sendiri.</dd></dl>
+</section>
+</main>
+</div>
+
+<template id="nav">
+<div class="navbar">
+  <span class="item on"><span class="pill"><span class="ms">home</span></span>Beranda</span>
+  <span class="item"><span class="pill"><span class="ms">pie_chart</span></span>Aktivitas</span>
+  <span class="item"><span class="fab"><span class="ms">add</span></span>Catat</span>
+  <span class="item"><span class="pill"><span class="ms">flag</span></span>Tujuan</span>
+  <span class="item"><span class="pill"><span class="ms">account_balance_wallet</span></span>Kelola</span>
+</div>
+</template>
+
+<template id="t1">
+  <div class="band">
+    <div class="top"><div><div class="date">Minggu, 13 Desember</div><h3>Selamat malam, Dimas</h3></div><span class="avatar"><span class="ms">person</span></span></div>
+    <div class="net"><span>Aset bersih</span><strong>Rp 12.575.000</strong><em>Naik Rp 5.550.000 periode ini</em></div>
+  </div>
+  <ul class="map">
+    <li><span class="node"></span><div><b>BCA</b><small>Rekening bank</small></div><span class="v">Rp 12.500.000</span></li>
+    <li><span class="node"></span><div><b>GoPay</b><small>E-wallet</small></div><span class="v">Rp 625.000</span></li>
+    <li><span class="node"></span><div><b>Tunai</b><small>Dompet fisik</small></div><span class="v">Rp 350.000</span></li>
+    <li class="hub"><span class="node"></span><div><b>Total aset</b></div><span class="v">Rp 13.475.000</span></li>
+    <li class="debtline"><span class="node"></span><div><b>Paylater</b><small>Utang</small></div><span class="v debt">−Rp 900.000</span></li>
+    <li class="hub"><span class="node"></span><div><b>Aset bersih</b></div><span class="v">Rp 12.575.000</span></li>
+  </ul>
+  <div class="sec">
+    <h4>Perjalanan uang</h4>
+    <div class="list">
+      <div class="row"><span class="lead"><span class="ms">shopping_basket</span></span><div class="grow"><b>Belanja bulanan</b><small>BCA, 12 Des</small></div><span class="amt">−Rp 620.000</span></div>
+      <div class="row"><span class="lead"><span class="ms">swap_horiz</span></span><div class="grow"><b>Isi GoPay</b><small class="trip">BCA<span class="ms">arrow_forward</span>GoPay, 10 Des</small></div><span class="amt">Rp 300.000</span></div>
+      <div class="row"><span class="lead"><span class="ms">payments</span></span><div class="grow"><b>Gaji</b><small>BCA, 1 Des</small></div><span class="amt in">+Rp 8.000.000</span></div>
+    </div>
+  </div>
+  <div class="sec">
+    <h4>Budget Makan</h4>
+    <div class="bar"><i></i></div>
+    <div class="meta"><span>Rp 850.000 dari Rp 1.000.000</span><b>Sisa Rp 150.000</b></div>
+  </div>
+</template>
+
+<template id="t2">
+  <div class="cover">
+    <div class="top"><div><div class="date">Minggu, 13 Desember</div><h3>Selamat malam, Dimas</h3></div><span class="avatar"><span class="ms">person</span></span></div>
+    <div class="net"><span>Aset bersih</span><strong>Rp 12.575.000</strong></div>
+    <div class="split"><div><span>Aset</span><b>Rp 13.475.000</b></div><div><span>Utang</span><b>Rp 900.000</b></div></div>
+  </div>
+  <div class="chips">
+    <span class="chip on"><span class="ms">account_balance</span>BCA</span>
+    <span class="chip"><span class="ms">account_balance_wallet</span>GoPay</span>
+    <span class="chip"><span class="ms">payments</span>Tunai</span>
+    <span class="chip"><span class="ms">credit_card</span>Paylater</span>
+  </div>
+  <div class="sec" style="margin-top:20px">
+    <div class="balance"><h4>Saldo BCA</h4><strong>Rp 12.500.000</strong></div>
+    <svg viewBox="0 0 340 84" preserveAspectRatio="none" role="img" aria-label="Saldo BCA 1 sampai 13 Desember: naik dari 5,77 juta ke 13,77 juta, lalu turun ke 12,5 juta">
+      <path d="M2 58H10V9H190V12H245V15H300V23H338" fill="none" stroke="var(--primary)" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="334" cy="23" r="4" fill="var(--primary)"/>
+      <path d="M2 82H338" stroke="var(--outline)"/>
+    </svg>
+    <div class="axis"><span>1 Des</span><span>13 Des</span></div>
+  </div>
+  <div class="sec">
+    <table>
+      <thead><tr><th scope="col">Transaksi</th><th scope="col" class="r">Mutasi dan saldo</th></tr></thead>
+      <tbody>
+        <tr><td><b>Belanja bulanan</b><small>12 Des</small></td><td class="r">−620.000<small>12.500.000</small></td></tr>
+        <tr><td><b>Isi GoPay</b><small>10 Des, transfer</small></td><td class="r">−300.000<small>13.120.000</small></td></tr>
+        <tr><td><b>Listrik</b><small>8 Des</small></td><td class="r">−350.000<small>13.420.000</small></td></tr>
+        <tr><td><b>Gaji</b><small>1 Des</small></td><td class="r in">+8.000.000<small>13.770.000</small></td></tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<template id="t3">
+  <div class="head top"><div><div class="date">Minggu, 13 Desember</div><h3>Selamat malam, Dimas</h3></div><span class="avatar"><span class="ms">person</span></span></div>
+  <div class="hero">
+    <svg viewBox="0 0 200 172" preserveAspectRatio="none" aria-hidden="true"><path class="cookie"/></svg>
+    <div><span>Aset bersih</span><strong>Rp 12.575.000</strong><em>Naik Rp 5.550.000</em></div>
+  </div>
+  <div class="group">
+    <div><span><span class="ms">arrow_downward</span>Pemasukan</span><b class="in">Rp 8.000.000</b></div>
+    <div><span><span class="ms">arrow_upward</span>Pengeluaran</span><b>Rp 2.450.000</b></div>
+  </div>
+  <div class="sec wallets">
+    <h4>Dompet</h4>
+    <div class="row"><span class="shape sq"><span class="ms">account_balance</span></span><div class="grow"><b>BCA</b><small>Rekening bank</small></div><span class="amt">Rp 12.500.000</span></div>
+    <div class="row"><span class="shape le"><span class="ms">account_balance_wallet</span></span><div class="grow"><b>GoPay</b><small>E-wallet</small></div><span class="amt">Rp 625.000</span></div>
+    <div class="row"><span class="shape ci"><span class="ms">payments</span></span><div class="grow"><b>Tunai</b><small>Dompet fisik</small></div><span class="amt">Rp 350.000</span></div>
+    <div class="row"><span class="shape di"><span class="ms">credit_card</span></span><div class="grow"><b>Paylater</b><small>Utang</small></div><span class="amt debt">−Rp 900.000</span></div>
+  </div>
+  <div class="sec">
+    <div class="budget">
+      <div class="meta"><span>Budget Makan</span><span>85%</span></div>
+      <svg viewBox="0 0 310 20" preserveAspectRatio="none" aria-hidden="true"><path class="wave" stroke="var(--primary)"/><path d="M276 10H307" stroke="var(--outline)"/></svg>
+      <small>Sisa Rp 150.000 dari Rp 1.000.000</small>
+    </div>
+  </div>
+</template>
+
+<script>
+document.querySelectorAll('.pair').forEach(pair => {
+  const id = pair.dataset.dir
+  for (const [theme, label] of [['light', 'Terang'], ['dark', 'Gelap']]) {
+    const figure = document.createElement('figure')
+    figure.innerHTML = '<figcaption>' + label + '</figcaption>'
+    const phone = document.createElement('div')
+    phone.className = 'phone d' + id.slice(1)
+    phone.dataset.theme = theme
+    phone.append(document.getElementById(id).content.cloneNode(true), document.getElementById('nav').content.cloneNode(true))
+    figure.append(phone)
+    pair.append(figure)
+  }
+})
+// 12-lobe Material "cookie" shape for direction 3.
+let cookie = ''
+for (let i = 0; i <= 180; i++) {
+  const a = i / 180 * Math.PI * 2, r = 1 - .045 + .045 * Math.cos(a * 12)
+  cookie += (i ? 'L' : 'M') + (100 + 100 * r * Math.cos(a)).toFixed(1) + ' ' + (86 + 86 * r * Math.sin(a)).toFixed(1)
+}
+document.querySelectorAll('.cookie').forEach(p => p.setAttribute('d', cookie + 'Z'))
+let wave = ''
+for (let x = 3; x <= 263; x += 2) wave += (x > 3 ? 'L' : 'M') + x + ' ' + (10 + 4 * Math.sin(x / 26 * Math.PI * 2)).toFixed(1)
+document.querySelectorAll('.wave').forEach(p => p.setAttribute('d', wave))
+</script>
+</body>
+</html>

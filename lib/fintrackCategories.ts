@@ -2,7 +2,9 @@ import type { Category, ReportSlice, Transaction } from '@/types/fintrack'
 
 type ReportCategory = Pick<Category, 'id' | 'name' | 'emoji' | 'parent_id'>
 
-export function reportTransactionType(transaction: Pick<Transaction, 'type' | 'debt_payment_expense'>) {
+export function reportTransactionType(transaction: Pick<Transaction, 'type' | 'debt_payment_expense' | 'is_adjustment'>) {
+  // A balance correction moves money in the wallet but is neither income nor spending.
+  if (transaction.is_adjustment) return 'transfer'
   return transaction.type === 'transfer' && transaction.debt_payment_expense ? 'expense' : transaction.type
 }
 
@@ -41,4 +43,18 @@ export function categorySlices(transactions: Transaction[], categories: ReportCa
     grouped.set(key, entry)
   }
   return [...grouped.values()].sort((a, b) => b.amount - a.amount)
+}
+
+/** First day of the seven-day window that ends on `today`, both inclusive. */
+export function weekStartDate(today: string) {
+  const date = new Date(`${today}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() - 6)
+  return date.toISOString().slice(0, 10)
+}
+
+/** Spending in the last seven days. Income, transfers and balance adjustments are left out. */
+export function weekExpense(transactions: Transaction[], today: string) {
+  const start = weekStartDate(today)
+  const spent = transactions.filter(item => item.transaction_date >= start && item.transaction_date <= today && reportTransactionType(item) === 'expense')
+  return { start, count: spent.length, expense: spent.reduce((sum, item) => sum + Number(item.amount), 0) }
 }

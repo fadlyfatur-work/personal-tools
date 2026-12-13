@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { ArrowClockwise } from '@phosphor-icons/react'
+import { coverColors, useAppearance } from '@/lib/fintrackTheme'
 
 export type ConnectionState = 'checking' | 'online' | 'offline' | 'unavailable'
 type ConnectivityValue = { status: ConnectionState; countdown: number | null }
@@ -21,9 +22,10 @@ export function usePwaInstall() { return useContext(PwaInstallContext) }
 export function ConnectivityGate({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<ConnectionState>('checking')
   const [hasConnected, setHasConnected] = useState(false)
-  const [actionsBlocked, setActionsBlocked] = useState(false)
+  // Last settled outage; stays set while a retry is checking so the banner does not flicker.
+  const [outage, setOutage] = useState<'offline' | 'unavailable' | null>(null)
+  const { palette, theme } = useAppearance()
   const [countdown, setCountdown] = useState<number | null>(null)
-  const [toast, setToast] = useState<{ status: ConnectionState; label: string } | null>(null)
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
   const [installed, setInstalled] = useState(false)
   const [ios, setIos] = useState(false)
@@ -32,22 +34,14 @@ export function ConnectivityGate({ children }: { children: React.ReactNode }) {
   const hasConnectedRef = useRef(false)
   const lastActivityRef = useRef(0)
   const lastCheckRef = useRef(0)
-  const toastTimerRef = useRef<number | null>(null)
   const healthControllerRef = useRef<AbortController | null>(null)
   const initialGateTimerRef = useRef<number | null>(null)
 
   const updateStatus = useCallback((next: ConnectionState) => {
-    const previous = statusRef.current
     statusRef.current = next
     setStatus(next)
-    if (next === 'online') setActionsBlocked(false)
-    if (next === 'offline' || next === 'unavailable') setActionsBlocked(true)
+    if (next !== 'checking') setOutage(next === 'online' ? null : next)
     setCountdown(next === 'offline' || next === 'unavailable' ? RETRY_INTERVAL_SECONDS : null)
-    if (!hasConnectedRef.current || previous === next) return
-    const label = next === 'online' ? 'Koneksi kembali terhubung' : next === 'checking' ? 'Memeriksa kembali koneksi' : next === 'offline' ? 'Koneksi internet terputus' : 'Server FinTrack tidak merespons'
-    setToast({ status: next, label })
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200)
   }, [])
 
   const checkHealth = useCallback(async () => {
@@ -142,7 +136,6 @@ export function ConnectivityGate({ children }: { children: React.ReactNode }) {
       initialGateTimerRef.current = null
       healthControllerRef.current?.abort()
       healthControllerRef.current = null
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
     }
   }, [checkHealth, updateStatus])
 
@@ -163,8 +156,17 @@ export function ConnectivityGate({ children }: { children: React.ReactNode }) {
   }, [checkHealth, status])
 
   const contextValue = { status, countdown }
-  const label = status === 'online' ? 'Terhubung' : status === 'checking' ? 'Memeriksa' : status === 'offline' ? 'Tidak ada internet' : 'Server tidak tersedia'
-  if (!hasConnected) return <ConnectionContext.Provider value={contextValue}><PwaInstallContext.Provider value={{ promptEvent: installPrompt, installed, ios }}><main className="ft-connection-gate"><div><span className="ft-connection-lamp" data-status={status} /><p>{label}</p><h1>{status === 'checking' ? 'Menyiapkan FinTrack' : status === 'offline' ? 'FinTrack belum terhubung' : 'Server FinTrack tidak merespons'}</h1><small>{status === 'checking' ? 'Memeriksa koneksi internet dan layanan data.' : `Pastikan koneksi internet stabil. Pemeriksaan berikutnya dalam ${countdown ?? RETRY_INTERVAL_SECONDS} detik.`}</small>{status === 'checking' ? <span className="ft-connection-progress" aria-hidden="true"><span /></span> : <button type="button" onClick={() => void checkHealth()}><ArrowClockwise size={17} weight="bold" />Periksa kembali</button>}<em>fdlydev</em></div></main></PwaInstallContext.Provider></ConnectionContext.Provider>
-
-  return <ConnectionContext.Provider value={contextValue}><PwaInstallContext.Provider value={{ promptEvent: installPrompt, installed, ios }}><div className="ft-connected-content" data-connection={status} data-actions-blocked={actionsBlocked} onClickCapture={(event) => { if (actionsBlocked && (event.target as Element).closest('button')) { event.preventDefault(); event.stopPropagation() } }} onSubmitCapture={(event) => { if (actionsBlocked) event.preventDefault() }}>{children}</div>{toast && <div className="ft-connection-toast" data-status={toast.status} role="status" aria-live="assertive"><span className="ft-connection-lamp" data-status={toast.status} /><span>{toast.label}</span></div>}</PwaInstallContext.Provider></ConnectionContext.Provider>
+  const retry = countdown ?? RETRY_INTERVAL_SECONDS
+  // Only the first load is gated. Later outages keep the app usable for reading; writes fail with a message.
+  return <ConnectionContext.Provider value={contextValue}><PwaInstallContext.Provider value={{ promptEvent: installPrompt, installed, ios }}>
+    {!hasConnected ? <main className="ft-connection-gate" style={{ background: coverColors[palette][theme] }}><div>
+      <h1>{status === 'checking' ? 'Menyiapkan FinTrack' : status === 'offline' ? 'Tidak ada internet' : 'Server tidak merespons'}</h1>
+      <p role="status">{status === 'checking' ? 'Memeriksa koneksi.' : `Dicoba lagi dalam ${retry} detik.`}</p>
+      {status === 'checking' ? <span className="ft-connection-progress" aria-hidden="true"><span /></span> : <button type="button" onClick={() => void checkHealth()}><ArrowClockwise size={17} weight="bold" aria-hidden="true" />Periksa lagi</button>}
+      <em>fdlydev</em>
+    </div></main> : <>
+      {outage && <p className="ft-connection-banner" role="alert">{outage === 'offline' ? 'Tidak ada internet. Perubahan belum bisa disimpan.' : 'Server tidak merespons. Perubahan belum bisa disimpan.'}</p>}
+      <div className="ft-connected-content" data-connection={status}>{children}</div>
+    </>}
+  </PwaInstallContext.Provider></ConnectionContext.Provider>
 }

@@ -1,15 +1,14 @@
 'use client'
 
-import './goals.css'
-
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, Check, PencilSimple, Plus, Target, Trash, X } from '@phosphor-icons/react'
+import { ArrowUpRight, CaretDown, Check, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { Header } from '../components/header'
 import { BottomNav } from '../components/bottom-nav'
 import { ActionMenu } from '../components/action-menu'
 import { TransactionSheet } from '../components/transaction-sheet'
+import { SheetHeader } from '../components/sheet-header'
 import TransactionForm from '../components/transaction-form'
 import { formatRupiah } from '../components/account-card'
 import { useFintrack } from '../components/fintrack-provider'
@@ -21,15 +20,15 @@ import type { Goal, GoalItem, Transaction } from '@/types/fintrack'
 const emptyGoal = { name: '', emoji: '🎯', kind: 'purchase', target_amount: '', target_date: '' }
 const digits = (value: string) => value.replace(/[^0-9]/g, '')
 const nominal = (value: string) => value.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-type Panel = { type: 'goal'; goal?: Goal } | { type: 'item'; goal: Goal; item?: GoalItem } | { type: 'transaction'; goal: Goal; initial: Partial<Transaction> }
+const statusLabels = { active: 'Aktif', completed: 'Selesai', archived: 'Arsip' } as const
+type Panel = { type: 'goal'; goal?: Goal } | { type: 'item'; goal: Goal; item?: GoalItem } | { type: 'transaction'; goal: Goal; title: string; initial: Partial<Transaction> }
 
 export default function GoalsPage() {
   const router = useRouter()
-  const { user, loading, accounts, categories, refreshData, applyTransactionChange } = useFintrack()
+  const { user, loading, accounts, categories, refreshData, applyTransactionChange, ask, notify } = useFintrack()
   const client = useQueryClient()
   const [filter, setFilter] = useState<Goal['status']>('active')
   const [panel, setPanel] = useState<Panel | null>(null)
-  const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const query = useQuery({ ...fintrackGoalsOptions(), enabled: Boolean(user) })
 
@@ -43,65 +42,101 @@ export default function GoalsPage() {
   async function action(operation: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
-    setMessage('')
     try { await operation(); await client.invalidateQueries({ queryKey: ['fintrack', 'goals'] }) }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Perubahan gagal disimpan') }
+    catch (error) { notify('error', error instanceof Error ? error.message : 'Perubahan gagal disimpan') }
     finally { setBusy(false) }
   }
 
   function transact(goal: Goal, type: 'deposit' | 'withdraw' | 'expense', item?: GoalItem) {
-    setPanel({ type: 'transaction', goal, initial: type === 'deposit' ? { type: 'transfer', to_account_id: goal.account_id } : { type: type === 'withdraw' ? 'transfer' : 'expense', from_account_id: goal.account_id, goal_item_id: item?.id } })
+    const title = type === 'deposit' ? 'Tambah dana' : type === 'withdraw' ? 'Tarik dana' : 'Catat belanja'
+    setPanel({ type: 'transaction', goal, title, initial: type === 'deposit' ? { type: 'transfer', to_account_id: goal.account_id } : { type: type === 'withdraw' ? 'transfer' : 'expense', from_account_id: goal.account_id, goal_item_id: item?.id } })
   }
 
-  if (loading) return <main className="ft-container"><p role="status">Memuat FinTrack...</p></main>
+  async function archive(goal: Goal) {
+    if (await ask({ title: `Arsipkan tujuan ${goal.name}?`, message: 'Dompet dan riwayat transaksi tetap tersimpan.', confirm: 'Arsipkan', danger: true }) === null) return
+    await action(() => write(`/api/fintrack/goals/${goal.id}`, 'PATCH', { status: 'archived' }))
+  }
+
+  async function removeItem(goal: Goal, item: GoalItem) {
+    if (await ask({ title: `Hapus item ${item.name}?`, message: 'Transaksi dan saldo tetap tersimpan.', confirm: 'Hapus', danger: true }) === null) return
+    await action(() => write(`/api/fintrack/goals/${goal.id}/items`, 'DELETE', { id: item.id }))
+  }
+
+  if (loading) return <div className="ft-skeleton" role="status"><span className="ft-sr-only">Memuat tujuan</span><div className="ft-skeleton-line" style={{ height: 160 }} /><div className="ft-skeleton-line" style={{ height: 240 }} /></div>
   if (!user) return null
   const goals = query.data || []
   const displayed = goals.filter(goal => goal.status === filter)
   const active = goals.filter(goal => goal.status === 'active')
+  const collected = active.reduce((sum, goal) => sum + Number(goal.current_balance), 0)
   const remaining = active.reduce((sum, goal) => sum + goalProgress(goal).remaining, 0)
 
-  return <main className="ft-container ft-goals-page">
-    <Header user={user} eyebrow="Rencana keuangan" title="Tujuan" />
-    <div className="ft-goals-intro"><p>Pisahkan dana untuk sesuatu yang ingin kamu capai.</p><button type="button" className="ft-button ft-button-primary" onClick={() => setPanel({ type: 'goal' })} disabled={query.isError || query.isPending}><Plus size={17} />Buat tujuan</button></div>
-    {query.isError ? <div className="ft-card ft-goals-empty" role="alert"><p>{query.error.message}</p><button type="button" className="ft-button ft-button-secondary" onClick={() => void query.refetch()}>Coba lagi</button></div> : <>
-      <section className="ft-goals-overview" aria-label="Ringkasan tujuan aktif"><div><span>Dana tersedia</span><strong>{formatRupiah(active.reduce((sum, goal) => sum + Number(goal.current_balance), 0))}</strong></div><div><span>Masih dibutuhkan</span><strong>{formatRupiah(remaining)}</strong></div></section>
-      <div className="ft-page-tabs" aria-label="Status tujuan">{(['active', 'completed', 'archived'] as const).map(status => <button type="button" key={status} data-active={filter === status} aria-pressed={filter === status} onClick={() => setFilter(status)}>{status === 'active' ? 'Aktif' : status === 'completed' ? 'Selesai' : 'Arsip'} ({goals.filter(goal => goal.status === status).length})</button>)}</div>
-      {query.isPending && <p role="status">Memuat tujuan...</p>}
-      {message && <p role="alert" className="ft-inline-message ft-error">{message}</p>}
-      {!query.isPending && displayed.length === 0 && <section className="ft-card ft-goals-empty"><Target size={32} /><h2>{filter === 'active' ? 'Apa tujuan berikutnya?' : 'Belum ada tujuan di sini'}</h2><p>{filter === 'active' ? 'Buat tujuan untuk liburan, membeli barang, atau mengumpulkan dana investasi.' : 'Tujuan yang kamu selesaikan atau arsipkan akan muncul di sini.'}</p></section>}
-      <div className="ft-goals-list">{displayed.map(goal => {
+  return <main className="ft-container">
+    <Header user={user} title="Tujuan" sub="Tabungan untuk rencana Anda">
+      <div className="ft-split">
+        <div><span>Terkumpul</span><b>{query.data ? formatRupiah(collected) : '...'}</b></div>
+        <div><span>Masih kurang</span><b>{query.data ? formatRupiah(remaining) : '...'}</b></div>
+      </div>
+    </Header>
+
+    <section className="ft-section ft-stack-gap">
+      <button type="button" className="ft-button ft-button-primary ft-button-wide" onClick={() => setPanel({ type: 'goal' })} disabled={query.isError || query.isPending}><Plus size={18} aria-hidden="true" />Buat tujuan</button>
+      <div className="ft-tabs" role="group" aria-label="Status tujuan">{(['active', 'completed', 'archived'] as const).map(status => <button type="button" key={status} aria-pressed={filter === status} onClick={() => setFilter(status)}>{statusLabels[status]} ({goals.filter(goal => goal.status === status).length})</button>)}</div>
+    </section>
+
+    <section className="ft-section" style={{ marginTop: 0 }}>
+      {query.isError ? <div className="ft-inline-message ft-error" role="alert" style={{ marginTop: 16 }}><p>{query.error.message}</p><button type="button" className="ft-button" onClick={() => void query.refetch()}>Coba lagi</button></div>
+        : query.isPending ? <p className="ft-muted" role="status" style={{ marginTop: 16 }}>Memuat tujuan...</p>
+          : displayed.length === 0 && <div className="ft-card ft-empty" style={{ marginTop: 12 }}><strong>Belum ada tujuan di sini</strong><p>{filter === 'active' ? 'Buat tujuan untuk liburan, barang, atau investasi.' : 'Tujuan selesai atau arsip muncul di sini.'}</p></div>}
+      {displayed.map(goal => {
         const progress = goalProgress(goal)
         const estimated = goal.items.reduce((sum, item) => sum + Number(item.estimated_amount), 0)
-        return <details key={goal.id} className="ft-card ft-goal-card">
-          <summary><span className="ft-goal-emoji" aria-hidden="true">{goal.emoji}</span><div className="ft-goal-heading"><h2>{goal.name}</h2><span>{goal.kind === 'investment' ? 'Investasi' : 'Tabungan tujuan'}{goal.target_date ? ` · ${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${goal.target_date}T12:00:00`))}` : ''}</span><div className="ft-goal-progress-label"><strong><span className="ft-goal-funding-label">Total pendanaan</span>{formatRupiah(progress.funded)}</strong><span>{progress.percentage}%</span></div><progress max={100} value={progress.percentage} aria-label={`Progres pendanaan ${goal.name}`} /><small>Target {formatRupiah(goal.target_amount)}</small></div><span className="ft-goal-chevron" aria-hidden="true">⌄</span></summary>
-          <div className="ft-goal-detail"><p className="ft-goal-help">Total pendanaan = dana tersedia + dana yang sudah digunakan.</p>
-            <dl className="ft-goal-numbers"><div><dt>Saldo tersedia</dt><dd>{formatRupiah(goal.current_balance)}</dd></div><div><dt>Sudah digunakan</dt><dd>{formatRupiah(goal.spent)}</dd></div><div><dt>Kurang</dt><dd>{formatRupiah(progress.remaining)}</dd></div></dl>
-            <div className="ft-goal-actions">
-              {goal.status !== 'archived' && <><button type="button" className="ft-button ft-button-primary" onClick={() => transact(goal, 'deposit')}>Tambah dana</button><button type="button" className="ft-button ft-button-secondary" onClick={() => transact(goal, 'expense')}>Catat belanja</button></>}
-              {goal.status === 'archived' && accounts.some(account => account.id === goal.account_id) && <button type="button" className="ft-button ft-button-secondary" disabled={busy} onClick={() => void action(() => write(`/api/fintrack/goals/${goal.id}`, 'PATCH', { status: 'active' }))}>Pulihkan tujuan</button>}
+        const open = goal.status !== 'archived'
+        return <details key={goal.id} className="ft-card ft-goal ft-disclosure">
+          <summary>
+            <span className="ft-emoji" aria-hidden="true">{goal.emoji}</span>
+            <span className="ft-row-copy">
+              <strong>{goal.name}</strong>
+              <span>{goal.kind === 'investment' ? 'Investasi' : 'Tabungan tujuan'}{goal.target_date ? `, ${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${goal.target_date}T12:00:00`))}` : ''}</span>
+              <span className="ft-goal-progress"><b className="ft-left">{formatRupiah(progress.funded)}</b><span className="ft-muted">{progress.percentage}%</span></span>
+              <span className="ft-track" role="progressbar" aria-label={`Progres ${goal.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(progress.percentage, 100)}><i style={{ width: `${Math.min(progress.percentage, 100)}%` }} /></span>
+              <span>Target {formatRupiah(goal.target_amount)}</span>
+            </span>
+            <CaretDown className="ft-caret" size={18} aria-hidden="true" />
+          </summary>
+          <div className="ft-goal-inner">
+            <dl className="ft-stats"><div><dt>Saldo</dt><dd>{formatRupiah(goal.current_balance)}</dd></div><div><dt>Terpakai</dt><dd>{formatRupiah(goal.spent)}</dd></div><div><dt>Kurang</dt><dd>{formatRupiah(progress.remaining)}</dd></div></dl>
+            <div className="ft-actions-row">
+              {open && <><button type="button" className="ft-button ft-button-primary" onClick={() => transact(goal, 'deposit')}>Tambah dana</button><button type="button" className="ft-button" onClick={() => transact(goal, 'expense')}>Catat belanja</button></>}
+              {!open && accounts.some(account => account.id === goal.account_id) && <button type="button" className="ft-button" disabled={busy} onClick={() => void action(() => write(`/api/fintrack/goals/${goal.id}`, 'PATCH', { status: 'active' }))}>Pulihkan tujuan</button>}
               <ActionMenu label={`Aksi tujuan ${goal.name}`}>
-                {goal.status !== 'archived' && <>
+                {open && <>
                   <button type="button" role="menuitem" onClick={() => transact(goal, 'withdraw')}><ArrowUpRight size={16} />Tarik dana</button>
                   <button type="button" role="menuitem" onClick={() => setPanel({ type: 'goal', goal })}><PencilSimple size={16} />Ubah tujuan</button>
                   <button type="button" role="menuitem" disabled={busy} onClick={() => void action(() => write(`/api/fintrack/goals/${goal.id}`, 'PATCH', { status: goal.status === 'active' ? 'completed' : 'active' }))}><Check size={16} />{goal.status === 'active' ? 'Tandai selesai' : 'Aktifkan lagi'}</button>
                 </>}
                 <button type="button" role="menuitem" onClick={() => router.push(`/fintrack/activity?account_id=${goal.account_id}`)}><ArrowUpRight size={16} />Lihat aktivitas</button>
-                {goal.status !== 'archived' && <button type="button" role="menuitem" className="danger ft-goal-menu-archive" disabled={busy} onClick={() => { if (window.confirm('Arsipkan tujuan ini? Dompet dan riwayat transaksi tetap tersimpan.')) void action(() => write(`/api/fintrack/goals/${goal.id}`, 'PATCH', { status: 'archived' })) }}><Trash size={16} />Arsipkan</button>}
+                {open && <button type="button" role="menuitem" className="danger" disabled={busy} onClick={() => void archive(goal)}><Trash size={16} />Arsipkan</button>}
               </ActionMenu>
             </div>
-            <div className="ft-goal-items-title"><h3>Rincian <span>({goal.items.length})</span></h3>{goal.status !== 'archived' && <button type="button" className="ft-goal-add-item" onClick={() => setPanel({ type: 'item', goal })}><Plus size={16} />Tambah item</button>}</div>
-            {goal.items.length === 0 && <p className="ft-goal-help ft-goal-no-items">Belum ada rincian kebutuhan.</p>}
-            <ul className="ft-goal-items">{goal.items.map(item => <li key={item.id}><div><strong>{item.name}</strong><span>Estimasi {formatRupiah(item.estimated_amount)}</span><span data-over={Number(item.spent) > Number(item.estimated_amount)}>Realisasi {formatRupiah(item.spent)}</span></div>{goal.status !== 'archived' && <ActionMenu label={`Aksi item ${item.name}`}><button type="button" role="menuitem" onClick={() => transact(goal, 'expense', item)}><Plus size={16} />Catat belanja</button><button type="button" role="menuitem" onClick={() => setPanel({ type: 'item', goal, item })}><PencilSimple size={16} />Ubah item</button><button type="button" role="menuitem" className="danger" disabled={busy} onClick={() => { if (window.confirm('Hapus item ini? Transaksi dan saldonya tetap tersimpan, tanpa kaitan ke item.')) void action(() => write(`/api/fintrack/goals/${goal.id}/items`, 'DELETE', { id: item.id })) }}><Trash size={16} />Hapus item</button></ActionMenu>}</li>)}</ul>
-            {goal.items.length > 0 && <p className="ft-goal-help">Total estimasi {formatRupiah(estimated)}{estimated > Number(goal.target_amount) ? '. Estimasi melebihi target dana.' : '.'}</p>}
+            <div className="ft-head" style={{ marginTop: 10 }}><h3>Rincian ({goal.items.length})</h3>{open && <button type="button" className="ft-link" onClick={() => setPanel({ type: 'item', goal })}><Plus size={16} aria-hidden="true" />Tambah item</button>}</div>
+            {goal.items.length === 0 && <p className="ft-muted">Belum ada rincian.</p>}
+            <ul>{goal.items.map(item => <li key={item.id} className="ft-sub">
+              <span>{item.name}<small>Perkiraan {formatRupiah(item.estimated_amount)}</small></span>
+              <span className="ft-actions-row"><span className="ft-row-amount"><span>Terpakai</span><strong className={Number(item.spent) > Number(item.estimated_amount) ? 'ft-negative' : undefined}>{formatRupiah(item.spent)}</strong></span>
+                {open && <ActionMenu label={`Aksi item ${item.name}`}><button type="button" role="menuitem" onClick={() => transact(goal, 'expense', item)}><Plus size={16} />Catat belanja</button><button type="button" role="menuitem" onClick={() => setPanel({ type: 'item', goal, item })}><PencilSimple size={16} />Ubah item</button><button type="button" role="menuitem" className="danger" disabled={busy} onClick={() => void removeItem(goal, item)}><Trash size={16} />Hapus item</button></ActionMenu>}
+              </span>
+            </li>)}</ul>
+            {estimated > Number(goal.target_amount) && <p className="ft-muted" style={{ marginTop: 8 }}>Total perkiraan {formatRupiah(estimated)}, melebihi target.</p>}
           </div>
         </details>
-      })}</div>
-      <p className="ft-goal-help">Dana tujuan tetap dihitung dalam aset. Transfer antar dompet tidak dihitung sebagai pengeluaran. Untuk investasi, progres mencatat dana; perubahan harga aset belum dihitung.</p>
-    </>}
+      })}
+      <p className="ft-muted" style={{ marginTop: 14 }}>Dana tujuan masuk aset.</p>
+    </section>
+
     <BottomNav />
     {panel && <TransactionSheet onClose={() => setPanel(null)}>{close => <>
-      <div className="ft-modal-header"><div><p>Tujuan keuangan</p><h2 id="transaction-modal-title">{panel.type === 'goal' ? panel.goal ? 'Ubah tujuan' : 'Buat tujuan' : panel.type === 'item' ? panel.item ? 'Ubah item' : 'Tambah item' : panel.goal.name}</h2></div><button type="button" className="ft-icon-button" onClick={() => close()} aria-label="Tutup"><X size={18} /></button></div>
-      <div className="ft-modal-body">{panel.type === 'transaction' ? <TransactionForm accounts={accounts} categories={categories} initial={panel.initial} onSaved={transaction => { applyTransactionChange(null, transaction); void refreshData(); close(true) }} /> : <GoalEditor panel={panel} save={async payload => {
+      <SheetHeader title={panel.type === 'goal' ? panel.goal ? 'Ubah tujuan' : 'Buat tujuan' : panel.type === 'item' ? panel.item ? 'Ubah item' : 'Tambah item' : panel.title} onClose={() => close()} />
+      <div className="ft-modal-body">{panel.type === 'transaction' ? <TransactionForm accounts={accounts} categories={categories} initial={panel.initial} onSaved={transaction => { applyTransactionChange(null, transaction); void refreshData(); close(true); notify('success', 'Tersimpan.') }} /> : <GoalEditor panel={panel} save={async payload => {
         await write(panel.type === 'goal' ? panel.goal ? `/api/fintrack/goals/${panel.goal.id}` : '/api/fintrack/goals' : `/api/fintrack/goals/${panel.goal.id}/items`, panel.type === 'goal' ? panel.goal ? 'PATCH' : 'POST' : panel.item ? 'PATCH' : 'POST', payload)
         await refreshData()
         close(true)
@@ -126,9 +161,11 @@ function GoalEditor({ panel, save }: { panel: Exclude<Panel, { type: 'transactio
   return <form className="ft-form" onSubmit={submit} data-dirty={JSON.stringify(form) !== baseline} data-updating={saving}>
     <div className="ft-field"><label htmlFor="goal-name">{panel.type === 'goal' ? 'Nama tujuan' : 'Nama item'}</label><input id="goal-name" className="ft-input" value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} required maxLength={60} placeholder={panel.type === 'goal' ? 'Misalnya, liburan Jepang' : 'Misalnya, tiket pesawat'} /></div>
     {panel.type === 'goal' && <><div className="ft-field"><label htmlFor="goal-emoji">Ikon</label><input id="goal-emoji" className="ft-input" value={form.emoji} onChange={event => setForm({ ...form, emoji: event.target.value })} required maxLength={16} /></div>{!panel.goal && <div className="ft-field"><label htmlFor="goal-kind">Jenis tujuan</label><select id="goal-kind" className="ft-input" value={form.kind} onChange={event => setForm({ ...form, kind: event.target.value })}><option value="purchase">Tabungan tujuan</option><option value="investment">Investasi</option></select></div>}</>}
-    <div className="ft-field"><label htmlFor="goal-amount">{panel.type === 'goal' ? 'Target dana (Rp)' : 'Estimasi biaya (Rp)'}</label><input id="goal-amount" className="ft-input" inputMode="numeric" value={nominal(form.target_amount)} onChange={event => setForm({ ...form, target_amount: digits(event.target.value) })} required maxLength={16} /><small>{panel.type === 'item' ? 'Estimasi item tidak mengubah target tujuan secara otomatis.' : 'Dompet tujuan dimulai dari Rp0. Tambahkan dana melalui transfer.'}</small></div>
-    {panel.type === 'goal' && <div className="ft-field"><label htmlFor="goal-date">Tenggat (opsional)</label><input id="goal-date" className="ft-input" type="date" value={form.target_date} onChange={event => setForm({ ...form, target_date: event.target.value })} /></div>}
-    {error && <p role="alert" className="ft-inline-message ft-error">{error}</p>}
-    <button className="ft-button ft-button-primary" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan'}</button>
+    <div className="ft-field"><label htmlFor="goal-amount">{panel.type === 'goal' ? 'Target dana (Rp)' : 'Perkiraan biaya (Rp)'}</label><input id="goal-amount" className="ft-input" inputMode="numeric" value={nominal(form.target_amount)} onChange={event => setForm({ ...form, target_amount: digits(event.target.value) })} required maxLength={16} /><p className="ft-hint">{panel.type === 'item' ? 'Tidak mengubah target tujuan.' : 'Dompet tujuan mulai dari Rp 0. Isi lewat Tambah dana.'}</p></div>
+    {panel.type === 'goal' && <div className="ft-field"><label htmlFor="goal-date">Tenggat (boleh kosong)</label><input id="goal-date" className="ft-input" type="date" value={form.target_date} onChange={event => setForm({ ...form, target_date: event.target.value })} /></div>}
+    <div className="ft-form-footer">
+      {error && <p role="alert" className="ft-inline-message ft-error">{error}</p>}
+      <button className="ft-button ft-button-primary" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan'}</button>
+    </div>
   </form>
 }

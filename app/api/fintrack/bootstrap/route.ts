@@ -1,8 +1,9 @@
-import { reportTransactionType } from '@/lib/fintrackCategories'
+import { reportTransactionType, weekStartDate } from '@/lib/fintrackCategories'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { getOwnedPlanId, requireFintrackIdentity } from '@/lib/fintrackUser'
 import { buildFintrackReport, currentReportMonth, moveReportMonth, reportRange } from '@/lib/fintrackReport'
+import { jakartaDate } from '@/lib/fintrackPresentation'
 import type { Transaction } from '@/types/fintrack'
 
 export const dynamic = 'force-dynamic'
@@ -46,7 +47,14 @@ export async function GET() {
   const goalsResult = allAccounts.length ? await supabaseAdmin.from('fintrack_goals').select('account_id').in('account_id', allAccounts.map(account => account.id)) : { data: [], error: null }
   if (goalsResult.error) return NextResponse.json({ error: 'Gagal memuat dompet tujuan. Pastikan migrasi Goals sudah diterapkan.' }, { status: 503 })
   const goalAccounts = new Set((goalsResult.data || []).map(goal => goal.account_id))
-  const accounts = allAccounts.map(account => ({ ...account, is_goal: goalAccounts.has(account.id) }))
+  // Debts with recorded purchases must not count a repayment as spending a second time.
+  const debtIds = allAccounts.filter(account => (account as { classification?: string }).classification === 'liability').map(account => account.id)
+  const purchases = debtIds.length
+    ? await supabaseAdmin.from('fintrack_transactions').select('*').in('from_account_id', debtIds).eq('type', 'expense').eq('status', 'posted').limit(500)
+    : { data: [], error: null }
+  if (purchases.error) return NextResponse.json({ error: 'Gagal memuat data utang' }, { status: 500 })
+  const purchased = new Set((purchases.data || []).filter(item => !item.is_adjustment).map(item => item.from_account_id))
+  const accounts = allAccounts.map(account => ({ ...account, is_goal: goalAccounts.has(account.id), has_purchases: purchased.has(account.id) }))
   const accessibleAccountIds = accounts.map((account) => String(account.id))
   const planIds = [...new Set(accounts.map((account) => String(account.plan_id)))]
 
@@ -106,22 +114,26 @@ export async function GET() {
   }
 
   const sharedTransactions = sharedTransactionsResult.data || []
-  const transactions = [...(ownedLatestResult.data || []), ...sharedTransactions]
+  // The home screen totals the last seven days, so a busy week must not be cut at 60 rows.
+  const weekStart = weekStartDate(jakartaDate())
+  const thisWeek = (ownedReportResult.data || []).filter((item) => item.transaction_date >= weekStart)
+  const newest = [...(ownedLatestResult.data || []), ...thisWeek, ...sharedTransactions]
     .filter((value, index, array) => array.findIndex((item) => item.id === value.id) === index)
     .sort((a, b) => `${b.transaction_date}${b.created_at}`.localeCompare(`${a.transaction_date}${a.created_at}`))
-    .slice(0, 60)
+  const transactions = newest.slice(0, Math.max(60, newest.filter((item) => item.transaction_date >= weekStart).length))
   const report = buildFintrackReport(month, cutoffDay, [...(ownedReportResult.data || []), ...sharedTransactions] as Transaction[], categories)
   const monthlyTransactions = report.transactions
 
   const includedOwned = ownedAccounts.filter((account) => account.include_in_net_worth !== false)
   const assets = includedOwned.filter((account) => account.classification === 'asset').reduce((sum, account) => sum + Number(account.current_balance), 0)
   const liabilities = includedOwned.filter((account) => account.classification === 'liability').reduce((sum, account) => sum + Number(account.current_balance), 0)
-  const income = monthlyTransactions.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0)
+  const income = monthlyTransactions.filter((item) => reportTransactionType(item) === 'income').reduce((sum, item) => sum + Number(item.amount), 0)
   const expense = monthlyTransactions.filter((item) => reportTransactionType(item) === 'expense').reduce((sum, item) => sum + Number(item.amount), 0)
   const peopleMap = new Map((peopleResult.data || []).map((person) => [person.id, person]))
   const accountMap = new Map(ownedAccounts.map((account) => [account.id, account]))
 
   return NextResponse.json({
+    receipt_scan: Boolean(process.env.GEMINI_API_KEY),
     user: { id: userId, name: auth.identity.name, email: auth.identity.email },
     has_pin: Boolean(securityResult.data?.pin_hash),
     month_cutoff_day: cutoffDay,

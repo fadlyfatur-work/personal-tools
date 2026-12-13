@@ -40,9 +40,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     p_allow_negative: parsed.data.allow_negative,
   })
   if (error?.message.includes('FINTRACK_NEGATIVE_BALANCE')) {
-    return NextResponse.json({ error: 'Saldo dompet akan menjadi negatif.', code: 'NEGATIVE_BALANCE' }, { status: 409 })
+    return NextResponse.json({ error: 'Saldo akan minus.', code: 'NEGATIVE_BALANCE' }, { status: 409 })
   }
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+  if (error) return NextResponse.json({ error: error.message.includes('Pengeluaran pembayaran utang') ? 'Bayar utang dari rekening atau uang tunai.' : error.message }, { status: 400 })
   return NextResponse.json({ data })
 }
 

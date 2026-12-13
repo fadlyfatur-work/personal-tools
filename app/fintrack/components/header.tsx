@@ -1,29 +1,37 @@
 'use client'
 
 import Link from 'next/link'
-import { UserCircle } from '@phosphor-icons/react'
-import { useConnectivity } from './connectivity-gate'
+import type { ReactNode } from 'react'
+import { CaretLeft, User } from '@phosphor-icons/react'
+import { jakartaDate } from '@/lib/fintrackPresentation'
+import { Cover } from './cover'
 
 function greeting() {
-  const hour = Number(new Intl.DateTimeFormat('id-ID', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(new Date()).split('.')[0])
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(new Date()))
   if (hour < 11) return 'Selamat pagi'
   if (hour < 15) return 'Selamat siang'
   if (hour < 18) return 'Selamat sore'
   return 'Selamat malam'
 }
 
-export function Header({ user, title, settings }: { user: { name: string; email: string }; eyebrow?: string; title?: string; settings?: boolean }) {
-  const { status: connectionStatus, countdown } = useConnectivity()
-  const dateLabel = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' }).format(new Date())
-  const firstName = user.name.trim().split(/\s+/)[0] || 'Anda'
+function Settings() {
+  return <Link href="/fintrack/settings" className="ft-avatar" aria-label="Buka pengaturan"><User size={22} aria-hidden="true" /></Link>
+}
 
-  return (
-    <header className="ft-topbar">
-      <div className="ft-identity">
-        {!title && <span>{dateLabel}</span>}
-        <h1>{title || `${greeting()}, ${firstName}`}</h1>
+/** Passbook cover that opens every screen. Without a title it greets the user (home). */
+export function Header({ user, title, sub, back, children }: { user: { name: string; email: string }; title?: string; sub?: string; back?: boolean; children?: ReactNode }) {
+  const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${jakartaDate()}T12:00:00Z`))
+  return <Cover home={!title}>
+    <div className="ft-top">
+      {!title && <Settings />}
+      {back && <Link href="/fintrack" className="ft-round" aria-label="Kembali ke beranda"><CaretLeft size={20} aria-hidden="true" /></Link>}
+      <div>
+        {!title && <small>{today}</small>}
+        <h1>{title || `${greeting()}, ${user.name.trim().split(/\s+/)[0] || 'Anda'}`}</h1>
+        {sub && <small>{sub}</small>}
       </div>
-      <div className="ft-header-actions"><span className="ft-header-connectivity" role="status" aria-live="polite"><span className="ft-header-connection" data-status={connectionStatus} aria-label={connectionStatus === 'online' ? 'Terhubung' : connectionStatus === 'checking' ? 'Memeriksa koneksi' : connectionStatus === 'offline' ? 'Tidak ada internet' : 'Server tidak tersedia'} title={connectionStatus === 'online' ? 'Terhubung' : connectionStatus === 'checking' ? 'Memeriksa koneksi' : connectionStatus === 'offline' ? 'Tidak ada internet' : 'Server tidak tersedia'}><span className="ft-connection-lamp" data-status={connectionStatus} /></span>{countdown !== null && <small>{countdown} dtk</small>}</span><Link href="/fintrack/settings" className="ft-icon-button ft-profile-link" aria-label="Profil dan setelan" title="Profil dan setelan" aria-current={settings ? 'page' : undefined}><UserCircle size={24} weight={settings ? 'fill' : 'regular'} /></Link></div>
-    </header>
-  )
+      {title && !back && <Settings />}
+    </div>
+    {children}
+  </Cover>
 }

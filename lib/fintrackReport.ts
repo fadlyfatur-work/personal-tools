@@ -73,16 +73,17 @@ export function buildFintrackReport(month: string, cutoffDay: number, transactio
     const values = all.filter((item) => reportTransactionType(item) !== 'transfer' && item.transaction_date >= startKey && item.transaction_date <= endKey)
     const startLabel = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: start.getUTCMonth() === end.getUTCMonth() ? undefined : 'short', timeZone: 'UTC' }).format(start)
     const endLabel = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(end)
-    return { key: startKey, label: `${startLabel}-${endLabel}`, income: values.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0), expense: values.filter((item) => reportTransactionType(item) === 'expense').reduce((sum, item) => sum + Number(item.amount), 0) }
+    return { key: startKey, label: `${startLabel}-${endLabel}`, income: values.filter((item) => reportTransactionType(item) === 'income').reduce((sum, item) => sum + Number(item.amount), 0), expense: values.filter((item) => reportTransactionType(item) === 'expense').reduce((sum, item) => sum + Number(item.amount), 0) }
   })
   const monthly = Array.from({ length: 5 }, (_, index) => {
     const key = moveReportMonth(month, index - 4), range = reportRange(key, cutoffDay)
     const values = all.filter((item) => reportTransactionType(item) !== 'transfer' && item.transaction_date >= range.start && item.transaction_date <= range.end)
-    return { key, label: new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(new Date(`${key}-01T00:00:00Z`)), income: values.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0), expense: values.filter((item) => reportTransactionType(item) === 'expense').reduce((sum, item) => sum + Number(item.amount), 0) }
+    return { key, label: new Intl.DateTimeFormat('id-ID', { month: 'short' }).format(new Date(`${key}-01T00:00:00Z`)), income: values.filter((item) => reportTransactionType(item) === 'income').reduce((sum, item) => sum + Number(item.amount), 0), expense: values.filter((item) => reportTransactionType(item) === 'expense').reduce((sum, item) => sum + Number(item.amount), 0) }
   })
   return {
     month,
     category_expense: categorySlices(current, categories, 'expense', null, false),
+    category_income: categorySlices(current, categories, 'income', null, false),
     period_start: currentRange.start,
     period_end: currentRange.end,
     income: reportFor('income'),
@@ -93,8 +94,10 @@ export function buildFintrackReport(month: string, cutoffDay: number, transactio
     transaction_page_size: current.length,
     previous: {
       month: previous,
-      income: before.filter((item) => item.type === 'income').reduce((sum, item) => sum + Number(item.amount), 0),
+      income: before.filter((item) => reportTransactionType(item) === 'income').reduce((sum, item) => sum + Number(item.amount), 0),
       expense: before.filter((item) => reportTransactionType(item) === 'expense').reduce((sum, item) => sum + Number(item.amount), 0),
+      income_categories: categorySlices(before, categories, 'income'),
+      expense_categories: categorySlices(before, categories, 'expense'),
     },
     daily,
     weekly,

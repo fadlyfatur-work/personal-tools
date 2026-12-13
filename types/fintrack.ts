@@ -23,6 +23,8 @@ export interface Account {
   archived: boolean
   access_role: 'owner' | 'member' | 'viewer'
   can_manage: boolean
+  /** Debt wallets only: true when purchases were recorded directly against this debt. */
+  has_purchases?: boolean
 }
 
 export interface Category {
@@ -42,6 +44,7 @@ export type TransactionType = 'income' | 'expense' | 'transfer'
 
 export interface Transaction {
   debt_payment_expense?: boolean
+  is_adjustment?: boolean
   goal_item_id?: string | null
   id: string
   plan_id: string
@@ -106,7 +109,8 @@ export interface FintrackReport {
   transaction_total: number
   transaction_page: number
   transaction_page_size: number
-  previous: { month: string; income: number; expense: number }
+  category_income?: ReportSlice[]
+  previous: { month: string; income: number; expense: number; income_categories?: ReportSlice[]; expense_categories?: ReportSlice[] }
   daily: Array<{ day: string; income: number; expense: number }>
   weekly: Array<{ key: string; label: string; income: number; expense: number }>
   monthly: Array<{ key: string; label: string; income: number; expense: number }>
@@ -132,4 +136,6 @@ export interface FintrackBootstrap {
   summary: FintrackSummary
   report: FintrackReport
   collaboration: FintrackCollaboration
+  /** True when the server has a Gemini key for receipt scanning. */
+  receipt_scan?: boolean
 }

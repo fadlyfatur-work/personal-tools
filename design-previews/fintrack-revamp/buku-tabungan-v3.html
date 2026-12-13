@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinTrack: Buku Tabungan, semua menu (data contoh)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,300..700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=account_balance,account_balance_wallet,add,check,chevron_left,chevron_right,close,credit_card,delete,edit,expand_more,flag,home,more_vert,payments,person,pie_chart,search,tune&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.5 'Google Sans Flex',system-ui,sans-serif;background:#cfd6d4;color:#101a18;padding:24px 8px 64px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+main>p{margin-top:8px;max-width:68ch;color:#33403d}
+.chooser{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chooser button{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:#101a18;font:600 14px 'Google Sans Flex',system-ui,sans-serif;cursor:pointer}
+.chooser button[aria-pressed=true]{background:#062f2a;color:#f3faf7}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--primary,#062f2a);outline-offset:2px}
+.pair{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;margin-top:24px}
+figure{width:390px;max-width:100%}
+figcaption{font-size:13px;font-weight:600;margin-bottom:8px}
+
+.phone{position:relative;height:844px;container-type:inline-size;border-radius:44px;overflow:hidden;background:var(--surface);color:var(--on);font-variant-numeric:tabular-nums;box-shadow:0 24px 48px -16px rgb(4 30 26 / .35)}
+.view{height:calc(100% - 96px);overflow-y:auto;scrollbar-width:none;padding-bottom:16px}
+.light{--surface:#f5f7f6;--card:#fff;--on:#101a18;--on-var:#4a5754;--line:#dce3e1;--tint:#e9efed;--primary:#00584d;--on-primary:#fff;--area:rgb(0 88 77 / .09);--cover:#062f2a;--cover-var:#a8cbc2;--on-cover:#f3faf7;--foil:#e9d5a4;--on-foil:#231a00;--income:#0a6a45;--debt:#a8241c}
+.dark{--surface:#070c0b;--card:#121b19;--on:#e6eeeb;--on-var:#a5b4b0;--line:#24312e;--tint:#1b2624;--primary:#83d6c6;--on-primary:#00302a;--area:rgb(131 214 198 / .12);--cover:#0c2b26;--cover-var:#a8cbc2;--on-cover:#f3faf7;--foil:#e9d5a4;--on-foil:#231a00;--income:#7fd8a4;--debt:#ffb4ab}
+.light[data-palette=laut]{--primary:#0a4f8c;--area:rgb(10 79 140 / .09);--cover:#071f3a;--cover-var:#a9c4e0}
+.dark[data-palette=laut]{--primary:#9cc7ff;--on-primary:#002e57;--area:rgb(156 199 255 / .12);--cover:#0c2440;--cover-var:#a9c4e0}
+.light[data-palette=tanah]{--primary:#84421f;--area:rgb(132 66 31 / .09);--cover:#32170d;--cover-var:#dcc1b3}
+.dark[data-palette=tanah]{--primary:#f0b996;--on-primary:#47200a;--area:rgb(240 185 150 / .12);--cover:#2e1a11;--cover-var:#dcc1b3}
+.ms{font-family:'Material Symbols Rounded';font-size:22px;line-height:1;width:22px;overflow:hidden;white-space:nowrap;font-feature-settings:'liga';flex:none;user-select:none;text-align:center}
+
+.cover{position:relative;overflow:hidden;background:var(--cover);color:var(--on-cover);padding:22px 24px 24px}
+.cover.home{padding-bottom:60px}
+.cover>*:not(.rosette){position:relative}
+.rosette{position:absolute;width:420px;height:420px;right:-200px;top:-170px;fill:none;stroke:var(--foil);stroke-width:.6;opacity:.32;pointer-events:none}
+.top{display:flex;align-items:center;gap:12px;min-height:44px}
+.top div{flex:1;min-width:0}
+.top h2{font-size:19px;font-weight:600;line-height:1.35}
+.top small{display:block;font-size:13px;color:var(--cover-var)}
+.avatar{width:44px;height:44px;border-radius:50%;border:1px solid var(--foil);color:var(--foil);display:grid;place-items:center;flex:none}
+.net{margin-top:26px}
+.net>span{font-size:14px;color:var(--cover-var)}
+.net strong{display:flex;align-items:baseline;gap:8px;font-size:12.4cqw;font-weight:300;letter-spacing:-.025em;line-height:1.14;white-space:nowrap}
+.net strong i{font-style:normal;font-size:.42em;font-weight:500;letter-spacing:0;color:var(--foil)}
+.net p{font-size:13px;color:var(--cover-var);margin-top:4px}
+.net p b{color:var(--on-cover);font-weight:500}
+.split{display:flex;margin-top:18px;border-top:1px solid rgb(233 213 164 / .3);padding-top:12px}
+.split div{flex:1;min-width:0}
+.split div+div{border-left:1px solid rgb(233 213 164 / .3);padding-left:18px}
+.split span{display:block;font-size:13px;color:var(--cover-var)}
+.split b{font-size:17px;font-weight:500}
+
+.shelf{position:relative;display:flex;gap:10px;margin-top:-40px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+.wallet{flex:0 0 136px;min-height:94px;border-radius:20px;background:var(--card);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.wallet span{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--on-var)}
+.wallet b{font-size:15px;font-weight:600;white-space:nowrap}
+.wallet.on{background:var(--foil);border-color:var(--foil);color:var(--on-foil)}
+.wallet.on span{color:var(--on-foil)}
+button.wallet{align-items:flex-start}
+
+section,.block{padding:0 20px;margin-top:24px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h3{font-size:17px;font-weight:600}
+h4{font-size:13px;font-weight:600;color:var(--on-var)}
+.muted{font-size:13px;color:var(--on-var)}
+.link{min-height:44px;display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;color:var(--primary)}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--tint)}
+.tabs button{flex:1;min-height:44px;border-radius:999px;text-align:center;font-size:14px;font-weight:500;color:var(--on-var)}
+.tabs button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);font-weight:600}
+.chart{display:block;width:100%;height:92px;margin-top:8px}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--on-var);margin-top:6px}
+
+.day{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:18px 0 8px}
+.day span{font-size:12px;color:var(--on-var);white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px}
+.rows{list-style:none;padding:0 14px}
+.rows>li{display:flex;gap:12px;align-items:center;min-height:68px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rows>li:last-child{border-bottom:0}
+.emoji{width:40px;height:40px;border-radius:14px;background:var(--tint);display:grid;place-items:center;font-size:18px;flex:none}
+.what{flex:1;min-width:0}
+.what b{display:block;font-size:15px;font-weight:500;line-height:1.35}
+.what small{display:block;font-size:12px;color:var(--on-var)}
+.num{text-align:right;white-space:nowrap}
+.num b{display:block;font-size:15px;font-weight:600}
+.num small{display:block;font-size:12px;color:var(--on-var)}
+.in{color:var(--income)}.over{color:var(--debt)}
+
+.budget{padding:14px;margin-top:10px}
+.budget summary{list-style:none;cursor:pointer}
+.budget summary::-webkit-details-marker{display:none}
+.bhead{display:flex;align-items:center;gap:12px}
+.left{font-size:22px;font-weight:300;letter-spacing:-.02em;line-height:1.25}
+.track{height:6px;border-radius:3px;background:var(--tint);margin:10px 0 6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--primary);border-radius:3px}
+.track.over i{background:var(--debt)}
+.bfoot{display:flex;justify-content:space-between;font-size:12px;color:var(--on-var)}
+.sub{display:flex;justify-content:space-between;gap:10px;min-height:52px;align-items:center;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:14px}
+.sub small{display:block;font-size:12px;color:var(--on-var)}
+
+.period{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.period b{font-size:17px;font-weight:500}
+.round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;text-align:center}
+.cover .round{border:1px solid rgb(233 213 164 / .45);color:var(--foil)}
+.search{display:flex;gap:8px}
+.field{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px}
+.field.ph{color:var(--on-var)}
+.label{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--on-var);margin:14px 0 6px}
+summary.line{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:0 16px;font-weight:600;font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;padding:0 10px 14px;font-size:13px}
+.cal em{font-style:normal;font-size:12px;color:var(--on-var);padding:4px 0}
+.cal span{min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px}
+.cal .today{background:var(--primary);color:var(--on-primary)}
+.cal i{width:5px;height:5px;border-radius:50%;background:var(--debt);margin-top:2px}
+.cal i.g{background:var(--income)}
+
+.donut{display:grid;place-items:center;position:relative;margin:8px 0 4px}
+.donut svg{width:196px;height:196px;transform:rotate(-90deg)}
+.donut div{position:absolute;text-align:center}
+.donut b{display:block;font-size:18px;font-weight:300}
+.rank{padding:10px 0;border-bottom:1px solid var(--line)}
+.rank:last-child{border-bottom:0}
+.rank .head{font-size:14px}
+.rank .track{margin:8px 0 0}
+.bars{display:flex;align-items:flex-end;gap:12px;height:132px;padding-top:8px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;height:100%;text-align:center;font-size:12px;color:var(--on-var)}
+.bars p{display:flex;gap:4px;align-items:flex-end;justify-content:center;flex:1}
+.bars i{width:12px;border-radius:4px 4px 0 0;background:var(--primary)}
+.bars i+i{background:var(--foil)}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--on-var);margin-top:8px}
+.legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--primary)}
+.legend span+span::before{background:var(--foil)}
+
+.btn{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;white-space:nowrap;border-radius:16px;font-size:14px;font-weight:600;border:1px solid var(--line)}
+.btn.main{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.btn.wide{width:100%}
+.pad{padding:16px}
+.goal{margin-top:12px}
+.goal>summary{list-style:none;cursor:pointer;padding:16px;display:flex;gap:12px}
+.goal>summary::-webkit-details-marker{display:none}
+.goal .inner{padding:0 16px 16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px solid var(--line);padding:12px 0}
+.stats span{display:block;font-size:12px;color:var(--on-var)}
+.stats b{font-size:13px;font-weight:600;white-space:nowrap}
+.switch{width:52px;height:32px;border-radius:16px;background:var(--tint);border:2px solid var(--on-var);position:relative;flex:none}
+.switch::after{content:'';position:absolute;top:5px;left:5px;width:18px;height:18px;border-radius:50%;background:var(--on-var)}
+.switch.on{background:var(--primary);border-color:var(--primary)}
+.switch.on::after{left:25px;background:var(--on-primary)}
+.swatches{display:flex;gap:8px;margin-top:10px}
+.swatches button{flex:1;min-height:64px;border-radius:16px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px}
+.swatches button[aria-pressed=true]{border:2px solid var(--primary);font-weight:700}
+.swatches i{width:28px;height:16px;border-radius:8px}
+
+.dock{position:absolute;left:12px;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;padding:8px 4px;background:var(--card);border:1px solid var(--line);border-radius:30px}
+.dock button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:52px;gap:2px;padding-bottom:4px;font-size:12px;color:var(--on-var)}
+.dock button[aria-current=page]{color:var(--primary);font-weight:700}
+.dock .add{width:56px;height:56px;border-radius:20px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center}
+
+.scrim{position:absolute;inset:0;background:rgb(2 10 8 / .56);display:flex;align-items:flex-end}
+.sheet{width:100%;max-height:92%;display:flex;flex-direction:column;background:var(--surface);border-radius:32px 32px 0 0}
+.sheet .body{overflow-y:auto;scrollbar-width:none;padding:0 20px 8px}
+.sheet header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px}
+.sheet footer{padding:10px 20px 20px;border-top:1px solid var(--line)}
+.amount{display:flex;align-items:baseline;gap:8px;padding:10px 0 14px;border-bottom:2px solid var(--primary);font-size:44px;font-weight:300;letter-spacing:-.025em}
+.amount i{font-style:normal;font-size:18px;font-weight:500;color:var(--on-var)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chips span{padding:8px 14px;border-radius:999px;background:var(--tint);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Buku Tabungan, semua menu</h1>
+  <p>Prototipe tampilan dengan data contoh. Yang bisa diklik: navigasi bawah, avatar, tab, rincian yang bisa dibuka, dan pilihan palet. Tombol simpan, form, dan menu aksi hanya gambar.</p>
+  <div class="chooser" role="group" aria-label="Pilih layar"></div>
+  <div class="pair">
+    <figure><figcaption>Terang</figcaption><div class="phone light"></div></figure>
+    <figure><figcaption>Gelap</figcaption><div class="phone dark"></div></figure>
+  </div>
+</main>
+
+<script>
+const state = { screen: 'home', sheet: false, home: 'mutasi', act: 'all', goals: 'aktif', manage: 'dompet', type: 'out', trend: 'bulan', palette: 'rimba' }
+const icon = name => `<span class="ms" aria-hidden="true">${name}</span>`
+
+// Guilloche rosette: phase-shifted waves around concentric rings, as on passbook security print.
+let rosette = ''
+for (const [radius, amp, lobes] of [[186, 12, 36], [156, 16, 24], [118, 20, 18], [74, 14, 12]]) {
+  for (let phase = 0; phase < 6; phase++) {
+    let d = ''
+    for (let i = 0; i <= 360; i++) {
+      const a = i / 360 * Math.PI * 2, r = radius + amp * Math.sin(lobes * a + phase * Math.PI / 3)
+      d += (i ? 'L' : 'M') + (r * Math.cos(a)).toFixed(1) + ' ' + (r * Math.sin(a)).toFixed(1)
+    }
+    rosette += `<path d="${d}Z"/>`
+  }
+}
+const cover = (body, extra = '') => `<div class="cover ${extra}"><svg class="rosette" viewBox="-200 -200 400 400" aria-hidden="true">${rosette}</svg>${body}</div>`
+const title = (name, sub = '') => `<div class="top"><div><h2>${name}</h2>${sub ? `<small>${sub}</small>` : ''}</div><button class="avatar" data-go="settings" aria-label="Buka pengaturan">${icon('person')}</button></div>`
+const tabs = (key, items, label) => `<div class="tabs" role="group" aria-label="${label}">${items.map(([v, t]) => `<button data-set="${key}:${v}" aria-pressed="${state[key] === v}">${t}</button>`).join('')}</div>`
+const row = (emoji, name, meta, amount, below = '', cls = '') => `<li><span class="emoji" aria-hidden="true">${emoji}</span><div class="what"><b>${name}</b><small>${meta}</small></div><div class="num"><b class="${cls}">${amount}</b>${below ? `<small>${below}</small>` : ''}</div></li>`
+
+// [day label, subtotal, rows: emoji, name, category, wallet/time, amount, running balance, kind]
+const days = [
+  ['Sabtu, 12 Desember', '−Rp 720.000', [['🛒', 'Belanja bulanan', 'Belanja rumah', 'BCA, 17.40', '−620.000', '12.500.000', 'out'], ['⛽', 'Bensin', 'Transportasi', 'BCA, 08.15', '−100.000', '13.120.000', 'out']]],
+  ['Kamis, 10 Desember', '', [['🔁', 'Isi GoPay', 'Transfer', 'BCA ke GoPay, 12.05', '300.000', '13.220.000', 'move']]],
+  ['Selasa, 8 Desember', '−Rp 450.000', [['💡', 'Listrik', 'Tagihan', 'BCA, 19.22', '−350.000', '13.520.000', 'out'], ['🍽️', 'Makan bersama', 'Makan', 'BCA, 12.48', '−100.000', '13.870.000', 'out']]],
+  ['Selasa, 1 Desember', '+Rp 8.000.000', [['💼', 'Gaji', 'Pemasukan', 'BCA, 09.00', '+8.000.000', '13.970.000', 'in']]],
+]
+const ledger = ({ balance, filter = 'all', subtotal }) => days.map(([day, total, items]) => {
+  const shown = items.filter(r => filter === 'all' || r[6] === filter)
+  if (!shown.length) return ''
+  return `<div class="day"><h4>${day}</h4>${subtotal && total ? `<span>${total}</span>` : ''}</div><ol class="card rows">${shown.map(([e, n, c, w, a, b, k]) => {
+    const amount = balance && k === 'move' ? '−' + a : a
+    return row(e, n, `${c}, ${w}`, amount, balance ? b : '', k === 'in' ? 'in' : '')
+  }).join('')}</ol>`
+}).join('')
+
+const budgets = [
+  ['💡', 'Tagihan', 600, 650, [['Listrik', 350, 350], ['Internet', 250, 300]]],
+  ['🍽️', 'Makan', 1000, 850, [['Bahan dapur', 600, 550], ['Makan di luar', 400, 300]]],
+  ['🛒', 'Belanja rumah', 1000, 620, []],
+  ['⛽', 'Transportasi', 500, 300, []],
+]
+const rp = thousands => 'Rp ' + (thousands * 1000).toLocaleString('id-ID')
+const budgetCard = ([emoji, name, limit, used, subs]) => {
+  const over = used > limit, pct = Math.round(used / limit * 100)
+  const head = `<div class="bhead"><span class="emoji" aria-hidden="true">${emoji}</span><div class="what"><b>${name}</b><small>${over ? 'Lebih dari budget' : 'Sisa budget'}</small></div><span class="left ${over ? 'over' : ''}">${rp(Math.abs(limit - used))}</span>${subs.length ? icon('expand_more') : ''}</div><div class="track ${over ? 'over' : ''}"><i style="width:${Math.min(pct, 100)}%"></i></div><div class="bfoot"><span>Terpakai ${rp(used)} dari ${rp(limit)}</span><span>${pct}%</span></div>`
+  return subs.length
+    ? `<details class="card budget"><summary>${head}</summary>${subs.map(([n, l, u]) => `<div class="sub"><div>${n}<small>Budget ${rp(l)}</small></div><div class="num"><b class="${u > l ? 'over' : ''}">${u > l ? 'Lebih' : 'Sisa'} ${rp(Math.abs(l - u))}</b></div></div>`).join('')}</details>`
+    : `<div class="card budget">${head}</div>`
+}
+
+const views = {
+  home: () => cover(`<div class="top"><button class="avatar" data-go="settings" aria-label="Buka pengaturan">${icon('person')}</button><div><small>Minggu, 13 Desember</small><h2>Selamat malam, Dimas</h2></div></div>
+    <div class="net"><span>Aset bersih</span><strong><i>Rp</i>23.075.000</strong><p>Aset <b>Rp 23.975.000</b> &nbsp; Utang <b>Rp 900.000</b></p></div>
+    <div class="split"><div><span>Pemasukan</span><b>Rp 8.000.000</b></div><div><span>Pengeluaran</span><b>Rp 2.450.000</b></div></div>`, 'home')
+    + `<div class="shelf">
+      <div class="wallet on"><span>${icon('account_balance')}BCA</span><b>Rp 12.500.000</b></div>
+      <div class="wallet"><span>${icon('account_balance_wallet')}GoPay</span><b>Rp 625.000</b></div>
+      <div class="wallet"><span>${icon('payments')}Tunai</span><b>Rp 350.000</b></div>
+      <div class="wallet"><span>${icon('credit_card')}Paylater</span><b class="over">−Rp 900.000</b></div>
+      <button class="wallet" data-go="manage"><span>${icon('edit')}Kelola</span><b>Semua dompet</b></button>
+    </div>
+    <section>${tabs('home', [['mutasi', 'Mutasi'], ['budget', 'Sisa budget']], 'Tampilan beranda')}
+    ${state.home === 'mutasi'
+      ? `<div class="head" style="margin-top:20px"><h3>Saldo BCA</h3><span class="muted">1 sampai 13 Desember</span></div>
+        <svg class="chart" viewBox="0 0 340 104" preserveAspectRatio="none" role="img" aria-label="Saldo BCA naik dari 5,97 juta ke 13,97 juta pada 1 Desember, lalu turun bertahap ke 12,5 juta"><path d="M3 87H10V8H198V13H255V16H312V23H336V103H3Z" fill="var(--area)"/><path d="M3 87H10V8H198V13H255V16H312V23H336" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+        <div class="axis"><span>Awal Rp 5.970.000</span><span>Kini Rp 12.500.000</span></div>
+        ${ledger({ balance: true })}
+        <button class="link" data-go="activity">Lihat semua aktivitas ${icon('chevron_right')}</button>`
+      : `<div class="head" style="margin-top:12px"><span class="muted">Desember 2026</span><button class="link" data-go="kategori">Atur budget</button></div>${budgets.map(budgetCard).join('')}`}
+    </section>`,
+
+  activity: () => cover(`${title('Aktivitas')}<div class="period"><span class="round">${icon('chevron_left')}</span><b>Desember 2026</b><span class="round">${icon('chevron_right')}</span></div><div class="split"><div><span>Pemasukan periode</span><b>Rp 8.000.000</b></div><div><span>Pengeluaran periode</span><b>Rp 2.450.000</b></div></div>`)
+    + `<section>${activityTabs()}
+      <div class="search" style="margin-top:12px"><span class="field ph">${icon('search')}Cari keterangan transaksi</span><span class="round card">${icon('tune')}</span></div>
+      <details class="card" style="margin-top:10px"><summary class="line">Kalender transaksi<span class="muted">Pilih tanggal</span></summary><div class="cal">${calendar()}</div></details>
+      <div style="margin-top:12px">${tabs('act', [['all', 'Semua'], ['in', 'Pemasukan'], ['out', 'Pengeluaran']], 'Filter transaksi')}</div>
+      ${ledger({ filter: state.act, subtotal: true })}
+    </section>`,
+
+  report: () => {
+    const cats = [['Makan', 850, 35], ['Tagihan', 650, 27], ['Belanja rumah', 620, 25], ['Transportasi', 300, 12], ['Tanpa kategori', 30, 1]]
+    const tone = ['var(--primary)', 'var(--foil)', 'var(--debt)', 'var(--income)', 'var(--on-var)']
+    let at = 0
+    const ring = cats.map(([, , p], i) => { const seg = `<circle cx="50" cy="50" r="42" fill="none" stroke="${tone[i]}" stroke-width="10" pathLength="100" stroke-dasharray="${Math.max(p - .8, .4)} ${100 - Math.max(p - .8, .4)}" stroke-dashoffset="${-at}"/>`; at += p; return seg }).join('')
+    const months = state.trend === 'bulan' ? [['Agu', 62, 30], ['Sep', 66, 41], ['Okt', 66, 35], ['Nov', 100, 39], ['Des', 100, 31]] : [['1-7', 100, 4], ['8-14', 2, 27], ['15-21', 2, 2], ['22-31', 2, 2]]
+    return cover(`${title('Laporan')}<div class="period"><span class="round">${icon('chevron_left')}</span><b>Desember 2026</b><span class="round">${icon('chevron_right')}</span></div>`)
+      + `<section>${activityTabs()}
+        <div class="search" style="margin-top:12px"><span class="field">Pengeluaran<span style="margin-left:auto">${icon('expand_more')}</span></span><span class="round card">${icon('tune')}</span></div></section>
+      <section><div class="card pad"><h3>Pengeluaran per kategori</h3><p class="muted">Transfer antar-dompet tidak dihitung.</p>
+        <div class="donut"><svg viewBox="0 0 100 100" role="img" aria-label="Makan 35%, Tagihan 27%, Belanja rumah 25%, Transportasi 12%, Tanpa kategori 1%">${ring}</svg><div><span class="muted">Total</span><b>Rp 2.450.000</b></div></div>
+        ${cats.map(([n, a, p], i) => `<div class="rank"><div class="head"><span>${n}</span><b>${rp(a)} <span class="muted">${p}%</span></b></div><div class="track"><i style="width:${p}%;background:${tone[i]}"></i></div></div>`).join('')}</div></section>
+      <section><div class="card pad"><h3>Tren ${state.trend === 'bulan' ? 'bulanan' : 'mingguan'}</h3><div style="margin-top:10px">${tabs('trend', [['minggu', 'Mingguan'], ['bulan', 'Bulanan']], 'Rentang tren')}</div>
+        <div class="bars">${months.map(([m, a, b]) => `<div><p style="height:100%"><i style="height:${a}%"></i><i style="height:${b}%"></i></p>${m}</div>`).join('')}</div><div class="legend"><span>Pemasukan</span><span>Pengeluaran</span></div></div></section>
+      <section><div class="card pad"><h3>Desember dibanding November</h3>
+        <div class="stats" style="grid-template-columns:1fr 1fr 1fr;margin-top:10px"><div><span></span></div><div><span>Desember</span></div><div><span>November</span></div><div><span>Pemasukan</span></div><div><b>Rp 8.000.000</b></div><div><b>Rp 8.000.000</b></div><div><span>Pengeluaran</span></div><div><b>Rp 2.450.000</b></div><div><b>Rp 3.100.000</b></div></div></div></section>`
+  },
+
+  goals: () => cover(`${title('Tujuan', 'Dana yang dipisahkan untuk rencana Anda')}<div class="split"><div><span>Dana tersedia</span><b>Rp 10.500.000</b></div><div><span>Masih dibutuhkan</span><b>Rp 20.000.000</b></div></div>`)
+    + `<section><span class="btn main wide">${icon('add')}Buat tujuan</span><div style="margin-top:12px">${tabs('goals', [['aktif', 'Aktif (2)'], ['selesai', 'Selesai (0)'], ['arsip', 'Arsip (0)']], 'Status tujuan')}</div>
+    ${state.goals === 'aktif'
+      ? goal('✈️', 'Liburan Jepang', 'Tabungan tujuan, 1 Jun 2027', 9000, 20000, 7500, 1500, [['Tiket pesawat', 8000, 1500], ['Penginapan', 6000, 0]], true) + goal('💻', 'Laptop baru', 'Tabungan tujuan', 3000, 12000, 3000, 0, [], false)
+      : `<div class="card pad" style="margin-top:12px;text-align:center"><h3>Belum ada tujuan di sini</h3><p class="muted">Tujuan yang Anda selesaikan atau arsipkan akan muncul di sini.</p></div>`}
+    <p class="muted" style="margin-top:14px">Dana tujuan tetap dihitung dalam aset. Transfer antar dompet tidak dihitung sebagai pengeluaran.</p></section>`,
+
+  manage: () => cover(title('Kelola', 'Dompet dan kategori'))
+    + `<section>${manageTabs('dompet')}<span class="btn main wide" style="margin-top:12px">${icon('add')}Tambah dompet</span>
+      <div class="card pad head" style="margin-top:12px"><div><b style="font-size:14px">Urutkan berdasarkan saldo</b><p class="muted">Urutan manual sedang digunakan.</p></div><span class="switch" role="img" aria-label="Nonaktif"></span></div>
+      <ol class="card rows" style="margin-top:12px">${[['account_balance', 'BCA', 'Rp 12.500.000'], ['account_balance_wallet', 'GoPay', 'Rp 625.000'], ['payments', 'Tunai', 'Rp 350.000'], ['credit_card', 'Paylater', '−Rp 900.000'], ['flag', 'Liburan Jepang', 'Rp 7.500.000'], ['flag', 'Laptop baru', 'Rp 3.000.000']].map(([i, n, a]) => `<li><span class="emoji">${icon(i)}</span><div class="what"><b>${n}</b><small>${a}, dihitung dalam aset</small></div><span class="round" aria-label="Aksi ${n}">${icon('more_vert')}</span></li>`).join('')}</ol>
+      <p class="muted" style="margin-top:12px">Dompet yang dikecualikan tidak masuk total aset. Transaksinya tetap tercatat dalam laporan.</p></section>`,
+
+  kategori: () => cover(title('Kelola', 'Dompet dan kategori'))
+    + `<section>${manageTabs('kategori')}<span class="btn main wide" style="margin-top:12px">${icon('add')}Tambah kategori</span></section>
+    <section><h3>Pengeluaran</h3><p class="muted">Budget dapat diatur secara opsional</p><ol class="card rows" style="margin-top:10px">
+      ${category('🍽️', 'Makan', 'Budget Rp 1.000.000 per periode')}${category('🥬', 'Bahan dapur', 'Budget Rp 600.000', true)}${category('🍜', 'Makan di luar', 'Budget Rp 400.000', true)}${category('💡', 'Tagihan', 'Budget Rp 600.000 per periode')}${category('🛒', 'Belanja rumah', 'Budget Rp 1.000.000 per periode')}${category('⛽', 'Transportasi', 'Budget Rp 500.000 per periode')}</ol></section>
+    <section><h3>Pemasukan</h3><p class="muted">Digunakan saat mencatat uang masuk</p><ol class="card rows" style="margin-top:10px">${category('💼', 'Gaji', 'Tanpa budget')}${category('🎁', 'Hadiah', 'Tanpa budget')}</ol></section>`,
+
+  settings: theme => cover(`<div class="top"><button class="round" data-go="home" aria-label="Kembali ke beranda">${icon('chevron_left')}</button><div><h2>Pengaturan</h2><small>Dimas, dimas@example.com</small></div></div>`)
+    + `<section><div class="card pad"><div class="head"><div><b style="font-size:14px">Mode gelap</b><p class="muted">${theme === 'dark' ? 'Aktif' : 'Nonaktif'}</p></div><span class="switch ${theme === 'dark' ? 'on' : ''}" role="img" aria-label="${theme === 'dark' ? 'Aktif' : 'Nonaktif'}"></span></div>
+      <h3 style="margin-top:16px">Palet sampul</h3><div class="swatches">${[['rimba', 'Rimba', '#062f2a'], ['laut', 'Laut', '#0a3766'], ['tanah', 'Tanah', '#5a2c18']].map(([v, t, c]) => `<button data-set="palette:${v}" aria-pressed="${state.palette === v}"><i style="background:${c}"></i>${t}</button>`).join('')}</div></div></section>
+    <section><div class="card pad"><h3>Cutoff bulanan</h3><p class="muted">Menentukan awal periode ringkasan dan laporan.</p><div class="label">Periode dimulai setiap tanggal</div><span class="field">1<span style="margin-left:auto">${icon('expand_more')}</span></span></div></section>
+    <section><div class="card pad"><h3>PIN FinTrack</h3><p class="muted">PIN aktif untuk login cepat dan tindakan sensitif.</p><span class="btn wide" style="margin-top:12px">Ganti PIN</span></div></section>
+    <section><div class="card pad"><h3>Kolaborasi dompet</h3><div class="label">Bagikan dompet</div><span class="field ph">Pilih dompet<span style="margin-left:auto">${icon('expand_more')}</span></span><span class="btn main wide" style="margin-top:10px">Buat kode undangan</span><div class="label">Gabung ke dompet</div><span class="field ph">Kode undangan</span><span class="btn wide" style="margin-top:10px">Kirim permintaan</span></div></section>
+    <section><div class="card pad"><h3>Akun</h3><p class="muted">Pasang FinTrack di layar utama ponsel.</p><span class="btn wide" style="margin-top:12px">Pasang aplikasi</span><span class="btn wide over" style="margin-top:10px">Keluar dari akun</span></div></section>`,
+}
+
+function activityTabs() {
+  return `<div class="tabs" role="group" aria-label="Tampilan aktivitas">${[['activity', 'Transaksi'], ['report', 'Laporan']].map(([v, t]) => `<button data-go="${v}" aria-pressed="${state.screen === v}">${t}</button>`).join('')}</div>`
+}
+function manageTabs(on) {
+  return `<div class="tabs" role="group" aria-label="Kelola data">${[['manage', 'dompet', 'Dompet'], ['kategori', 'kategori', 'Kategori']].map(([v, k, t]) => `<button data-go="${v}" aria-pressed="${on === k}">${t}</button>`).join('')}</div>`
+}
+function calendar() {
+  const marks = { 1: 'g', 8: 'r', 10: 'r', 12: 'r' }
+  return ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => `<em>${d}</em>`).join('') + '<span></span>' + Array.from({ length: 31 }, (_, i) => `<span class="${i === 12 ? 'today' : ''}">${i + 1}${marks[i + 1] ? `<i class="${marks[i + 1]}"></i>` : ''}</span>`).join('')
+}
+function goal(emoji, name, meta, funded, target, balance, spent, items, open) {
+  const pct = Math.round(funded / target * 100)
+  return `<details class="card goal" ${open ? 'open' : ''}><summary><span class="emoji" aria-hidden="true">${emoji}</span><div class="what"><b>${name}</b><small>${meta}</small><div class="head" style="margin-top:10px"><span class="left">${rp(funded)}</span><span class="muted">${pct}%</span></div><div class="track"><i style="width:${pct}%"></i></div><small>Target ${rp(target)}</small></div></summary>
+    <div class="inner"><div class="stats"><div><span>Saldo tersedia</span><b>${rp(balance)}</b></div><div><span>Sudah digunakan</span><b>${rp(spent)}</b></div><div><span>Kurang</span><b>${rp(target - funded)}</b></div></div>
+    <div class="search"><span class="btn main" style="flex:1">Tambah dana</span><span class="btn" style="flex:1">Catat belanja</span><span class="round card" aria-label="Aksi tujuan">${icon('more_vert')}</span></div>
+    <div class="head" style="margin-top:10px"><h3>Rincian (${items.length})</h3><span class="link">${icon('add')}Tambah item</span></div>
+    ${items.length ? items.map(([n, e, r]) => `<div class="sub"><div>${n}<small>Estimasi ${rp(e)}</small></div><div class="num"><small>Realisasi</small><b>${rp(r)}</b></div></div>`).join('') : '<p class="muted">Belum ada rincian kebutuhan.</p>'}</div></details>`
+}
+function category(emoji, name, meta, child) {
+  return `<li style="${child ? 'padding-left:28px' : ''}"><span class="emoji" aria-hidden="true">${emoji}</span><div class="what"><b>${name}</b><small>${meta}</small></div><span class="round" aria-label="Ubah ${name}">${icon('edit')}</span><span class="round" aria-label="Arsipkan ${name}">${icon('delete')}</span></li>`
+}
+
+function sheet() {
+  const out = state.type === 'out', inn = state.type === 'in'
+  const select = (label, value) => `<div class="label">${label}</div><span class="field ${value ? '' : 'ph'}">${value || 'Pilih dompet'}<span style="margin-left:auto">${icon('expand_more')}</span></span>`
+  return `<div class="scrim"><div class="sheet" role="dialog" aria-label="Catat transaksi"><header><h3>Catat transaksi</h3><button class="round card" data-close aria-label="Tutup">${icon('close')}</button></header>
+    <div class="body">${tabs('type', [['out', 'Pengeluaran'], ['in', 'Pemasukan'], ['move', 'Transfer']], 'Jenis transaksi')}
+    <div class="label">Nominal</div><div class="amount"><i>Rp</i>75.000</div>
+    ${inn ? '' : select(out ? 'Bayar dari' : 'Dompet asal', 'BCA, Rp 12.500.000')}
+    ${out ? '' : select(inn ? 'Masuk ke' : 'Dompet tujuan', inn ? 'BCA, Rp 12.500.000' : '')}
+    ${state.type === 'move' ? '' : `<div class="label">Kategori <span class="link">Kelola kategori</span></div><span class="field">${inn ? '💼 Gaji' : '🍽️ Makan di luar'}<span style="margin-left:auto">${icon('expand_more')}</span></span>${out ? '<p class="muted" style="margin-top:6px">Sisa budget Makan Rp 150.000</p>' : ''}`}
+    <div class="label">Tanggal</div><span class="field">13 Desember 2026</span>
+    <div class="label">Catatan <span>0/100</span></div><span class="field ph">Opsional</span>
+    ${out ? '<div class="chips"><span>Makan bersama</span><span>Belanja bulanan</span></div>' : ''}</div>
+    <footer><span class="btn main wide">Simpan transaksi</span></footer></div></div>`
+}
+
+const nav = [['home', 'home', 'Beranda'], ['activity', 'pie_chart', 'Aktivitas'], ['add', 'add', 'Catat'], ['goals', 'flag', 'Tujuan'], ['manage', 'account_balance_wallet', 'Kelola']]
+const section = { report: 'activity', kategori: 'manage' }
+const screens = [['home', 'Beranda'], ['activity', 'Aktivitas'], ['report', 'Laporan'], ['add', 'Catat'], ['goals', 'Tujuan'], ['manage', 'Dompet'], ['kategori', 'Kategori'], ['settings', 'Pengaturan']]
+
+function render() {
+  for (const phone of document.querySelectorAll('.phone')) {
+    const theme = phone.classList.contains('dark') ? 'dark' : 'light'
+    const scroll = phone.dataset.screen === state.screen ? phone.querySelector('.view')?.scrollTop : 0
+    phone.dataset.screen = state.screen
+    phone.dataset.palette = state.palette
+    phone.innerHTML = `<div class="view">${views[state.screen](theme)}</div><nav class="dock" aria-label="Navigasi utama">${nav.map(([v, i, t]) => v === 'add'
+      ? `<button data-open><span class="add">${icon(i)}</span>${t}</button>`
+      : `<button data-go="${v}" ${(section[state.screen] || state.screen) === v ? 'aria-current="page"' : ''}>${icon(i)}${t}</button>`).join('')}</nav>${state.sheet ? sheet() : ''}`
+    phone.querySelector('.view').scrollTop = scroll || 0
+  }
+  document.querySelector('.chooser').innerHTML = screens.map(([v, t]) => `<button data-screen="${v}" aria-pressed="${v === 'add' ? state.sheet : !state.sheet && state.screen === v}">${t}</button>`).join('')
+}
+
+document.addEventListener('click', event => {
+  const target = event.target.closest('button')
+  if (!target) return
+  const { go, set, screen } = target.dataset
+  if (go) Object.assign(state, { screen: go, sheet: false })
+  else if (set) { const [key, value] = set.split(':'); state[key] = value }
+  else if (screen) Object.assign(state, screen === 'add' ? { sheet: true } : { screen, sheet: false })
+  else if ('open' in target.dataset) state.sheet = true
+  else if ('close' in target.dataset) state.sheet = false
+  else return
+  const phone = target.closest('.phone')
+  const key = Object.entries(target.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('')
+  render()
+  ;(phone || document).querySelector('button' + key)?.focus({ preventScroll: true })
+})
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && state.sheet) { state.sheet = false; render() } })
+render()
+</script>
+</body>
+</html>

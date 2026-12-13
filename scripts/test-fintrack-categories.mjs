@@ -48,3 +48,25 @@ const report = reports.buildFintrackReport('2026-10', 1, [...transactions, trans
 assert.equal(report.expense[0].amount, 220, 'Duplicate transaction IDs do not inflate totals')
 assert.equal(report.category_expense.find(item => item.category_id === 'lunch').amount, 150)
 console.log('PASS: parent budgets, archived allocations, macro grouping, parent detail, direct spending, transfer exclusion, deduplication and full-period child totals.')
+
+// Seven-day summary on the home cover.
+{
+  const exports = {}
+  const code = ts.transpileModule(fs.readFileSync('lib/fintrackCategories.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+  vm.runInNewContext(code, { exports, require: () => ({}) })
+  const row = (day, type, amount, extra = {}) => ({ transaction_date: day, type, amount, ...extra })
+  const week = exports.weekExpense([
+    row('2026-03-03', 'expense', '1000'),
+    row('2026-03-03', 'income', 5000),
+    row('2026-02-25', 'expense', 200),
+    row('2026-02-24', 'expense', 999),
+    row('2026-03-04', 'expense', 999),
+    row('2026-03-02', 'transfer', 999),
+    row('2026-03-02', 'expense', 999, { is_adjustment: true }),
+    row('2026-03-01', 'transfer', 300, { debt_payment_expense: true }),
+  ], '2026-03-03')
+  assert.equal(week.start, '2026-02-25', 'window is today and six days before, across months')
+  assert.equal(week.expense, 1500, 'income, older, future, transfer and adjustment rows are left out')
+  assert.equal(week.count, 3, 'only spending is counted')
+  console.log('FinTrack week summary passed')
+}

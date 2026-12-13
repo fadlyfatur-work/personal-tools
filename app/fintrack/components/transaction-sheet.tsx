@@ -71,6 +71,7 @@ export function TransactionSheet({ children, onClose }: { children: (close: (for
     motion.current.reduced = preference.matches
     document.body.style.overflow = 'hidden'
     element.showModal()
+    element.querySelector?.<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
     motion.current.y = preference.matches ? 0 : 48
     paint()
     settle(false)
@@ -125,7 +126,7 @@ export function TransactionSheet({ children, onClose }: { children: (close: (for
     onCancel={event => { event.preventDefault(); if (confirmDiscard) setConfirmDiscard(false); else requestClose() }}
     onClick={event => { if (event.target === event.currentTarget) requestClose() }}>
     <section ref={panel} className="ft-modal ft-protected-sheet">
-      <button type="button" className="ft-sheet-handle" aria-label="Tutup panel transaksi" onPointerDown={start} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onLostPointerCapture={event => { if (drag.current) end(event, true) }} onClick={event => { if (event.detail === 0 || !suppressClick.current) requestClose() }}><span /></button>
+      <button type="button" className="ft-sheet-handle" aria-label="Tutup panel" onPointerDown={start} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onLostPointerCapture={event => { if (drag.current) end(event, true) }} onClick={event => { if (event.detail === 0 || !suppressClick.current) requestClose() }}><span /></button>
       {/* The render prop only passes close to event handlers; it never invokes it during render. */}
       <div inert={confirmDiscard}>{children(requestClose)}</div>
       {confirmDiscard && <div className="ft-discard-confirm" role="alertdialog" aria-modal="true" aria-labelledby="discard-title" onKeyDown={event => { if (event.key === 'Tab') { const buttons = event.currentTarget.querySelectorAll('button'); const next = event.shiftKey ? buttons[0] : buttons[1]; if (document.activeElement === next) { event.preventDefault(); (event.shiftKey ? buttons[1] : buttons[0]).focus() } } }}><h2 id="discard-title">Buang perubahan?</h2><p>Isian belum disimpan.</p><button ref={discardButton} type="button" className="ft-button ft-button-primary" onClick={() => { setConfirmDiscard(false); requestAnimationFrame(() => previousFocus.current?.focus()) }}>Lanjutkan mengisi</button><button type="button" className="ft-button ft-button-secondary" onClick={() => requestClose(true)}>Buang perubahan</button></div>}

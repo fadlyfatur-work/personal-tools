@@ -6,6 +6,18 @@
 - Prioritas saat ini: setelah stabilisasi proses pembukaan aplikasi dan bootstrap data
 - Target pengguna: pemakaian pribadi, keluarga, dan kolaborator dompet
 
+## Keputusan 13 Desember 2026 (berlaku, menggantikan bagian yang berbeda di bawah)
+
+Versi pertama sudah dibuat dengan **Gemini AI Vision (paket gratis)**, bukan Google Cloud Vision.
+
+- Model `gemini-3.1-flash-lite` dengan `mediaResolution` medium (560 token per gambar). Bisa diganti lewat `FINTRACK_GEMINI_MODEL`.
+- Environment server: `GEMINI_API_KEY`. Tanpa kunci ini tombol **Pindai struk** tidak tampil.
+- Foto dikecilkan di browser (sisi panjang 1.600 px, JPEG) lalu dikirim ke `POST /api/fintrack/receipts/scan`.
+- Hasil berupa draf: total, tanggal, nama toko, satu kategori. Pengguna memeriksa lalu menyimpan lewat form Catat biasa.
+- Foto dan hasil baca tidak disimpan. Batas 10 pindaian per 10 menit per pengguna per instance server.
+- Belum dibuat: pajak, biaya layanan, diskon, line item, tabel `fintrack_receipt_scans`, aturan merchant.
+- Belum dipastikan: syarat pemakaian data pada paket gratis. Periksa sebelum memakai struk berisi data sensitif.
+
 ## Ringkasan
 
 FinTrack akan menyediakan pencatatan pengeluaran dari foto struk. Sistem membaca teks pada struk, mengekstrak merchant, tanggal, subtotal, pajak, biaya layanan, diskon, dan total pembayaran, lalu menyarankan kategori berdasarkan merchant serta isi struk. Hasil OCR selalu menjadi draft yang harus diperiksa pengguna sebelum transaksi disimpan.

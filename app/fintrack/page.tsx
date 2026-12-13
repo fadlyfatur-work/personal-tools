@@ -1,91 +1,123 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowClockwise, ArrowDownLeft, ArrowUpRight, CaretLeft, CaretRight, EyeSlash, Receipt } from '@phosphor-icons/react'
+import { ArrowClockwise, CaretRight, PencilSimple } from '@phosphor-icons/react'
 import { Header } from './components/header'
 import { BottomNav } from './components/bottom-nav'
+import { CoverAmount } from './components/cover'
 import { AccountCard, formatRupiah } from './components/account-card'
 import { useFintrack } from './components/fintrack-provider'
 import { CategoryBudget } from './components/category-budget'
-import { compareBudgetUsage } from '@/lib/fintrackOrdering'
 import { TransactionList } from './components/transaction-list'
+import { BalanceChart } from './components/balance-chart'
+import { RecurringReminders } from './components/recurring'
+import { AdjustBalance } from './components/adjust-balance'
+import { WeekSummary } from './components/week-summary'
+import { compareBudgetUsage } from '@/lib/fintrackOrdering'
 import { categoryBudget } from '@/lib/fintrackCategories'
+import { runningBalances } from '@/lib/fintrackLedger'
+import { jakartaDate } from '@/lib/fintrackPresentation'
 
-const labelMonth = (month: string) => new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(`${month}-01T00:00:00`))
+/** The bootstrap request returns this many of the newest transactions. */
+const LOADED_LIMIT = 60
+const format = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('id-ID', { ...options, timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`))
+
+function periodLabel(start: string, end: string) {
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7)
+  return `${format(start, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'long' })} sampai ${format(end, { day: 'numeric', month: 'long' })}`
+}
 
 export default function FintrackHome() {
-  const { data, user, accounts, categories, transactions, loading, error, beginTask, endTask, isBusy, refreshData, openComposer } = useFintrack()
-  const accountsRef = useRef<HTMLDivElement>(null)
-  const [visibleCount, setVisibleCount] = useState(5)
-  const sentinelRef = useRef<HTMLDivElement>(null)
-  const [homePanel, setHomePanel] = useState<'transactions' | 'budgets'>('transactions')
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
+  const { data, user, accounts, categories, transactions, loading, error, beginTask, endTask, isBusy, refreshData, openComposer, focusAccountId, setFocusAccountId } = useFintrack()
+  const [panel, setPanel] = useState<'transactions' | 'budgets'>('transactions')
+  const [visibleCount, setVisibleCount] = useState(8)
+  const [adjusting, setAdjusting] = useState<string | null>(null)
+
+  const homeAccounts = accounts.filter(account => !account.is_goal)
+  const displayedAccounts = data?.sort_accounts_by_balance ? [...homeAccounts].sort((a, b) => Number(b.current_balance) - Number(a.current_balance) || a.name.localeCompare(b.name)) : homeAccounts
+  const selected = displayedAccounts.find(account => account.id === focusAccountId) || displayedAccounts[0]
 
   useEffect(() => {
-    const element = sentinelRef.current
-    if (!element || homePanel !== 'transactions' || visibleCount >= 20) return
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) setVisibleCount(count => Math.min(20, count + 5))
-    }, { rootMargin: '80px' })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [homePanel, visibleCount, selectedAccountId, loading, transactions.length])
-
-  function scrollAccounts(direction: -1 | 1) {
-    const container = accountsRef.current
-    if (!container) return
-    container.scrollBy({ left: direction * Math.max(180, container.clientWidth * .72), behavior: 'smooth' })
-  }
+    if (selected && !focusAccountId) setFocusAccountId(selected.id)
+  }, [selected, focusAccountId, setFocusAccountId])
 
   async function refreshLatest() {
     beginTask('transactions-refresh', 'Memuat transaksi terbaru')
     try { await refreshData() } finally { endTask('transactions-refresh') }
   }
 
-  function selectAccount(accountId: string) {
-    setSelectedAccountId(accountId); setVisibleCount(5)
-    setHomePanel('transactions')
-    window.setTimeout(() => document.getElementById('transactions')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
-  }
-
-  if (loading) return <div className="ft-skeleton" aria-hidden="true"><div className="ft-skeleton-line" style={{ width: 142 }} /><div className="ft-skeleton-line" style={{ height: 210, marginTop: 28 }} /><div className="ft-skeleton-line" style={{ height: 112, marginTop: 16 }} /></div>
+  if (loading) return <div className="ft-skeleton" role="status"><span className="ft-sr-only">Memuat FinTrack</span><div className="ft-skeleton-line" style={{ width: 142 }} /><div className="ft-skeleton-line" style={{ height: 210 }} /><div className="ft-skeleton-line" style={{ height: 94 }} /></div>
   if (!user || !data) return null
-  const accountMap = new Map(accounts.map((account) => [account.id, account]))
-  const homeAccounts = accounts.filter(account => !account.is_goal)
-  const displayedAccounts = data.sort_accounts_by_balance ? [...homeAccounts].sort((a, b) => Number(b.current_balance) - Number(a.current_balance) || a.name.localeCompare(b.name)) : homeAccounts
-  const recentTransactions = selectedAccountId ? transactions.filter((transaction) => transaction.from_account_id === selectedAccountId || transaction.to_account_id === selectedAccountId) : transactions
-  const selectedAccount = selectedAccountId ? accountMap.get(selectedAccountId) : null
-  const budgetWatchers = categories.filter((category) => category.plan_id === data.personal_plan_id && category.type === 'expense' && !category.parent_id && categoryBudget(category, categories) > 0).map((category) => {
-    const used = data.report.expense.find((slice) => slice.category_id === category.id)?.amount || 0
+
+  const debt = selected?.classification === 'liability'
+  const walletTransactions = selected
+    ? transactions.filter(item => item.from_account_id === selected.id || item.to_account_id === selected.id)
+      .sort((a, b) => `${b.transaction_date}${b.created_at || ''}`.localeCompare(`${a.transaction_date}${a.created_at || ''}`))
+    : []
+  const today = jakartaDate()
+  const oldestLoaded = transactions.reduce((oldest, item) => item.transaction_date < oldest ? item.transaction_date : oldest, today)
+  // With a full page of results, older movements may be missing, so the chart starts at the oldest one loaded.
+  const chartFrom = transactions.length >= LOADED_LIMIT && oldestLoaded > data.report.period_start ? oldestLoaded : data.report.period_start
+  const chartTransactions = walletTransactions.filter(item => item.transaction_date >= chartFrom)
+  const balances = selected ? runningBalances(selected, walletTransactions).after : undefined
+  const budgetWatchers = categories.filter(category => category.plan_id === data.personal_plan_id && category.type === 'expense' && !category.parent_id && categoryBudget(category, categories) > 0).map(category => {
+    const used = data.report.expense.find(slice => slice.category_id === category.id)?.amount || 0
     const budget = categoryBudget(category, categories)
     return { category, used, budget, percentage: Math.round(used / budget * 100) }
   }).filter(item => item.used > 0).sort(compareBudgetUsage)
-  return (
-    <main className="ft-container ft-home">
-      <Header user={user} />
-      {error && <p className="ft-inline-message ft-error">{error}</p>}
-      <section className="ft-net-worth" aria-label="Ringkasan keuangan">
-        <span>Aset bersih</span><h2>{formatRupiah(data.summary.net_worth)}</h2>
-        <div className="ft-wealth-context"><span>Aset <strong>{formatRupiah(data.summary.assets)}</strong></span><span>Utang <strong>{formatRupiah(data.summary.liabilities)}</strong></span></div>
-      </section>
-      <section className="ft-flow-summary" aria-label="Arus kas periode ini"><div><span><ArrowDownLeft size={18} />Pemasukan</span><strong className="ft-positive">{formatRupiah(data.summary.income)}</strong></div><div><span><ArrowUpRight size={18} />Pengeluaran</span><strong>{formatRupiah(data.summary.expense)}</strong></div></section>
-      <p className="ft-period-caption">Periode {data.report.period_start} hingga {data.report.period_end}</p>
 
-      <section className="ft-section">
-        <div className="ft-section-heading"><div><h2>Dompet</h2><p>Ringkasan saldo aktif</p></div><div className="ft-wallet-heading-actions">{displayedAccounts.length > 2 && <div className="ft-wallet-arrows" aria-label="Geser daftar dompet"><button type="button" onClick={() => scrollAccounts(-1)} aria-label="Dompet sebelumnya"><CaretLeft size={16} /></button><button type="button" onClick={() => scrollAccounts(1)} aria-label="Dompet berikutnya"><CaretRight size={16} /></button></div>}<Link href="/fintrack/manage" className="ft-text-link">Kelola</Link></div></div>
-        <div ref={accountsRef} className="ft-accounts" data-scrollable={displayedAccounts.length > 2}>{displayedAccounts.map((account) => <div className="ft-account-wrap" key={account.id}><AccountCard account={account} selected={selectedAccountId === account.id} onClick={() => selectAccount(account.id)} />{account.include_in_net_worth === false && <span className="ft-account-excluded" title="Tidak dihitung dalam total aset"><EyeSlash size={14} /></span>}</div>)}</div>
-      </section>
+  return <main className="ft-container">
+    <Header user={user}>
+      <CoverAmount label="Aset bersih" value={data.summary.net_worth}>
+        <p>Aset <b>{formatRupiah(data.summary.assets)}</b> Utang <b>{formatRupiah(data.summary.liabilities)}</b></p>
+      </CoverAmount>
+      <WeekSummary transactions={transactions} today={today} />
+      <div className="ft-split">
+        <div><span>Pemasukan</span><b>{formatRupiah(data.summary.income)}</b></div>
+        <div><span>Pengeluaran</span><b>{formatRupiah(data.summary.expense)}</b></div>
+      </div>
+    </Header>
 
-      <section className="ft-section ft-workspace" id="transactions">
-        <div className="ft-home-tabs" role="tablist" aria-label="Ringkasan aktivitas"><button type="button" role="tab" aria-selected={homePanel === 'transactions'} data-active={homePanel === 'transactions'} onClick={() => setHomePanel('transactions')}>Transaksi terbaru</button><button type="button" role="tab" aria-selected={homePanel === 'budgets'} data-active={homePanel === 'budgets'} onClick={() => setHomePanel('budgets')}>Pantauan budget</button></div>
-        {homePanel === 'transactions' ? <><div className="ft-section-heading"><div><h2>Transaksi terbaru</h2></div><button className="ft-icon-button ft-refresh-transactions" type="button" title="Muat ulang transaksi" aria-label="Muat ulang transaksi" disabled={isBusy('transactions-refresh')} onClick={refreshLatest}><ArrowClockwise size={20} /></button></div>{selectedAccount && <div className="ft-home-account-filter"><span>{selectedAccount.name}</span><button type="button" onClick={() => { setSelectedAccountId(null); setVisibleCount(5) }}>Semua dompet</button></div>}<div className="ft-card ft-transactions" data-updating={isBusy('transactions-refresh')}>
-          <TransactionList showSubtotal={false} transactions={recentTransactions.slice(0, visibleCount)} accounts={accounts} categories={categories} onEdit={openComposer} emptyLabel={selectedAccount ? `Belum ada transaksi di ${selectedAccount.name}. Pilih dompet lain atau tampilkan semua dompet.` : undefined} />
-          {visibleCount < Math.min(recentTransactions.length, 20) && <div ref={sentinelRef} className="ft-load-more"><button type="button" className="ft-button ft-button-secondary" onClick={() => setVisibleCount(count => Math.min(20, count + 5))}>Tampilkan 5 transaksi lagi</button></div>}
-          <Link href="/fintrack/activity" className="ft-history-end">Lihat semua aktivitas<CaretRight size={16} aria-hidden="true" /></Link>
-        </div></> : <><div className="ft-section-heading"><div><h2>Pantauan budget</h2><p>{labelMonth(data.report.month)}</p></div><Link href="/fintrack/manage" className="ft-text-link">Atur</Link></div>{budgetWatchers.length > 0 ? <div className="ft-budget-watchers">{budgetWatchers.map(({ category, used }) => <CategoryBudget month={data.report.month} key={category.id} category={category} used={used} categories={categories} totals={data.report.category_expense || data.report.expense} />)}</div> : <div className="ft-card ft-empty"><div><Receipt size={32} /><p>Belum ada pengeluaran pada kategori yang memiliki budget.</p><Link href="/fintrack/manage" className="ft-text-link">Atur budget</Link></div></div>}</>}
-      </section>
-      <BottomNav />
-    </main>
-  )
+    <div className="ft-shelf" role="group" aria-label="Dompet">
+      {displayedAccounts.map(account => <AccountCard key={account.id} account={account} selected={selected?.id === account.id} onClick={() => { setFocusAccountId(account.id); setPanel('transactions'); setVisibleCount(8) }} />)}
+      <Link href="/fintrack/manage" className="ft-wallet"><span><PencilSimple size={18} aria-hidden="true" />Kelola</span><b>{displayedAccounts.length ? 'Semua dompet' : 'Tambah dompet'}</b></Link>
+    </div>
+
+    {error && <p className="ft-inline-message ft-error" role="alert">{error}</p>}
+    <RecurringReminders />
+
+    <section className="ft-section">
+      <div className="ft-tabs" role="group" aria-label="Tampilan beranda">
+        <button type="button" aria-pressed={panel === 'transactions'} onClick={() => setPanel('transactions')}>Mutasi</button>
+        <button type="button" aria-pressed={panel === 'budgets'} onClick={() => setPanel('budgets')}>Sisa budget</button>
+      </div>
+
+      {panel === 'transactions' ? (!selected ? <div className="ft-card ft-empty" style={{ marginTop: 16 }}><strong>Belum ada dompet</strong><p>Tambahkan dompet pertama untuk mulai mencatat.</p><Link href="/fintrack/manage" className="ft-button ft-button-primary">Tambah dompet</Link></div> : <div data-updating={isBusy('transactions-refresh')}>
+        <div className="ft-head" style={{ marginTop: 20 }}>
+          <div><h2>{debt ? 'Sisa utang' : 'Saldo'} {selected.name}</h2><p className="ft-muted">{periodLabel(data.report.period_start, data.report.period_end)}</p></div>
+          <button type="button" className="ft-round" aria-label="Muat ulang transaksi" disabled={isBusy('transactions-refresh')} onClick={() => void refreshLatest()}><ArrowClockwise size={20} aria-hidden="true" /></button>
+        </div>
+        {debt && selected.can_manage && <div className="ft-actions-row" style={{ marginTop: 10 }}>
+          {Number(selected.current_balance) > 0
+            ? <button type="button" className="ft-button ft-button-primary" onClick={() => openComposer(null, { type: 'transfer', to_account_id: selected.id })}>Bayar utang</button>
+            : <p className="ft-positive" style={{ flex: 1, fontWeight: 600 }}>Lunas</p>}
+          <button type="button" className="ft-button" onClick={() => openComposer(null, { type: 'expense', from_account_id: selected.id })}>Tambah utang</button>
+          <button type="button" className="ft-button" onClick={() => setAdjusting(selected.id)}>Sesuaikan</button>
+        </div>}
+        <BalanceChart account={selected} newestFirst={chartTransactions} from={chartFrom} to={today} />
+        <TransactionList showSubtotal={false} wallet={selected} balances={balances} transactions={walletTransactions.slice(0, visibleCount)} accounts={accounts} categories={categories} onEdit={openComposer} emptyLabel={`Belum ada mutasi di ${selected.name}.`} />
+        {visibleCount < walletTransactions.length && <button type="button" className="ft-button ft-button-wide" style={{ marginTop: 12 }} onClick={() => setVisibleCount(count => count + 8)}>Tampilkan lagi</button>}
+        <Link href={`/fintrack/activity?account_id=${selected.id}`} className="ft-link">Lihat semua<CaretRight size={16} aria-hidden="true" /></Link>
+      </div>) : <>
+        <div className="ft-head" style={{ marginTop: 12 }}><span className="ft-muted">{format(`${data.report.month}-01`, { month: 'long', year: 'numeric' })}</span><Link href="/fintrack/manage?tab=categories" className="ft-link">Atur budget</Link></div>
+        {budgetWatchers.length > 0
+          ? budgetWatchers.map(({ category, used }) => <CategoryBudget month={data.report.month} key={category.id} category={category} used={used} categories={categories} totals={data.report.category_expense || data.report.expense} />)
+          : <div className="ft-card ft-empty"><p>Belum ada pengeluaran di kategori berbudget.</p></div>}
+      </>}
+    </section>
+
+    <BottomNav />
+    {adjusting && accounts.some(account => account.id === adjusting) && <AdjustBalance account={accounts.find(account => account.id === adjusting)!} onClose={() => setAdjusting(null)} />}
+  </main>
 }

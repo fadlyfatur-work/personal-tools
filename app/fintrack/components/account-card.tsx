@@ -1,22 +1,23 @@
-import { ProviderIcon } from './provider-icon'
-import { walletProviders } from '@/lib/fintrackProviders'
 import type { Account } from '@/types/fintrack'
-
-export function AccountCard({ account, selected = false, onClick }: { account: Account; selected?: boolean; onClick?: () => void }) {
-  const provider = walletProviders.find(item => item.code === account.provider_code)
-  const content = <>
-      <div className="ft-account-top"><p className="ft-account-name">{account.name}</p><ProviderIcon account={account} /></div>
-      <div>
-        <span className="ft-account-kind">{provider?.name || ({ cash: 'Tunai', bank: 'Rekening bank', ewallet: 'E-wallet', debt: 'Utang', investment: 'Investasi', emergency_fund: 'Dana darurat', receivable: 'Piutang' })[account.kind]}</span>
-        <p className="ft-account-balance">{formatRupiah(account.current_balance)}</p>
-        {account.access_role !== 'owner' && <div className="ft-shared-label">Dibagikan kepada Anda</div>}
-      </div>
-    </>
-  return onClick
-    ? <button type="button" className="ft-account ft-account-button" data-selected={selected} aria-pressed={selected} onClick={onClick}>{content}</button>
-    : <article className="ft-account">{content}</article>
-}
+import { EyeSlash } from '@phosphor-icons/react'
+import { ProviderIcon } from './provider-icon'
 
 export function formatRupiah(value: number) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value) || 0)
+}
+
+/** Balance as shown in lists: debts read as a minus amount. */
+export function walletBalance(account: Pick<Account, 'classification' | 'current_balance'>) {
+  const value = Number(account.current_balance) || 0
+  return account.classification === 'liability' && value > 0 ? `−${formatRupiah(value)}` : formatRupiah(value)
+}
+
+export function AccountCard({ account, selected, onClick }: { account: Account; selected: boolean; onClick: () => void }) {
+  const excluded = account.include_in_net_worth === false
+  return <button type="button" className="ft-wallet" aria-pressed={selected} onClick={onClick}>
+    <span><ProviderIcon account={account} compact /><span>{account.name}</span>{excluded && <EyeSlash size={14} aria-hidden="true" />}</span>
+    <b className={account.classification === 'liability' && Number(account.current_balance) > 0 ? 'ft-negative' : undefined}>{walletBalance(account)}</b>
+    {excluded && <span className="ft-sr-only">Tidak dihitung dalam aset</span>}
+    {account.access_role !== 'owner' && <span className="ft-sr-only">Dibagikan kepada Anda</span>}
+  </button>
 }

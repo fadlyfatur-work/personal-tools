@@ -1,7 +1,7 @@
 import type { Category, ReportSlice } from '@/types/fintrack'
 import Link from 'next/link'
-import { categoryBudget, sortCategoryTree } from '@/lib/fintrackCategories'
 import { CaretDown } from '@phosphor-icons/react'
+import { categoryBudget, sortCategoryTree } from '@/lib/fintrackCategories'
 import { formatRupiah } from './account-card'
 
 export function CategoryBudget({ category, categories, totals, month, used: totalUsed }: { category: Category; categories: Category[]; totals: ReportSlice[]; month: string; used?: number }) {
@@ -14,9 +14,31 @@ export function CategoryBudget({ category, categories, totals, month, used: tota
   const archivedUsed = Math.max(0, used - usedFor(category.id) - allChildren.reduce((sum, item) => sum + usedFor(item.id), 0))
   const hasDetails = children.length > 0 || archivedUsed > 0
   const percentage = budget ? Math.round(used / budget * 100) : 0
-  const content = <><div className="ft-budget-heading"><span className="ft-category-emoji">{category.emoji || '🏷️'}</span><span className="ft-budget-copy"><strong>{category.name}</strong><small>{formatRupiah(used)} dari {formatRupiah(budget)}</small></span><b>{percentage}%</b>{hasDetails && <CaretDown className="ft-budget-caret" size={18} aria-hidden="true" />}</div><i className="ft-budget-track"><span style={{ width: `${Math.min(percentage, 100)}%` }} /></i><p>{used > budget ? `Lebih ${formatRupiah(used - budget)}` : `Sisa ${formatRupiah(budget - used)}`}{children.length > 0 && ` · ${children.length} subkategori`}</p></>
-  return <article data-over={used > budget} className="ft-budget-group">{hasDetails ? <details><summary>{content}</summary><div className="ft-budget-children">{children.map(child => {
-    const spent = usedFor(child.id), target = Number(child.budget_amount || 0)
-    return <Link href={activityLink(child.id)} key={child.id} className="ft-budget-child ft-budget-child-link" data-over={target > 0 && spent > target} aria-label={`Lihat transaksi ${child.name}`}><span>{child.emoji} {child.name}</span><strong>{formatRupiah(spent)}</strong><small>{target ? `Budget ${formatRupiah(target)} · ${spent > target ? 'Lebih' : 'Sisa'} ${formatRupiah(Math.abs(target - spent))}` : 'Tanpa target budget'}</small></Link>
-  })}{usedFor(category.id) > 0 && <Link href={activityLink(category.id)} className="ft-budget-child ft-budget-child-link" aria-label={`Lihat transaksi langsung ke ${category.name}`}><span>Langsung ke induk</span><strong>{formatRupiah(usedFor(category.id))}</strong></Link>}{archivedUsed > 0 && <div className="ft-budget-child"><span>Subkategori diarsipkan</span><strong>{formatRupiah(archivedUsed)}</strong></div>}</div></details> : <Link href={activityLink(category.id)} className="ft-budget-parent-link" aria-label={`Lihat transaksi ${category.name}`}>{content}</Link>}</article>
+  const over = used > budget
+
+  const head = <>
+    <div className="ft-budget-head">
+      <span className="ft-emoji" aria-hidden="true">{category.emoji || '🏷️'}</span>
+      <span className="ft-row-copy"><strong>{category.name}</strong><span>{over ? 'Lewat budget' : 'Sisa budget'}</span></span>
+      <span className={over ? 'ft-left ft-negative' : 'ft-left'}>{formatRupiah(Math.abs(budget - used))}</span>
+      {hasDetails && <CaretDown className="ft-caret" size={18} aria-hidden="true" />}
+    </div>
+    <span className="ft-track" data-over={over}><i style={{ width: `${Math.min(percentage, 100)}%` }} /></span>
+    <div className="ft-budget-foot"><span>Terpakai {formatRupiah(used)} dari {formatRupiah(budget)}</span><span>{percentage}%</span></div>
+  </>
+
+  if (!hasDetails) return <Link href={activityLink(category.id)} className="ft-card ft-budget" style={{ display: 'block' }} aria-label={`${category.name}, ${over ? 'lewat budget' : 'sisa budget'} ${formatRupiah(Math.abs(budget - used))}. Lihat transaksi`}>{head}</Link>
+
+  return <details className="ft-card ft-budget">
+    <summary>{head}</summary>
+    {children.map(child => {
+      const spent = usedFor(child.id), target = Number(child.budget_amount || 0)
+      return <Link href={activityLink(child.id)} key={child.id} className="ft-sub">
+        <span>{child.emoji} {child.name}<small>{target ? `Budget ${formatRupiah(target)}` : 'Tanpa budget'}</small></span>
+        <b className={target > 0 && spent > target ? 'ft-negative' : undefined}>{target ? `${spent > target ? 'Lebih' : 'Sisa'} ${formatRupiah(Math.abs(target - spent))}` : formatRupiah(spent)}</b>
+      </Link>
+    })}
+    {usedFor(category.id) > 0 && <Link href={activityLink(category.id)} className="ft-sub"><span>Langsung ke {category.name}</span><b>{formatRupiah(usedFor(category.id))}</b></Link>}
+    {archivedUsed > 0 && <div className="ft-sub"><span>Subkategori diarsipkan</span><b>{formatRupiah(archivedUsed)}</b></div>}
+  </details>
 }

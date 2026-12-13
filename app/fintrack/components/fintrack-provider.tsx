@@ -2,19 +2,20 @@
 
 import { categorySlices, categoryBudget, reportTransactionType } from '@/lib/fintrackCategories'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowClockwise, BellRinging, WarningCircle, X } from '@phosphor-icons/react'
+import { coverColors, setPalette, setTheme, useAppearance, type Palette, type Theme } from '@/lib/fintrackTheme'
+import { accountDelta } from '@/lib/fintrackLedger'
+import { AskDialog, type AskOptions } from './ask-dialog'
+import { SheetHeader } from './sheet-header'
 import TransactionForm from './transaction-form'
 import { TransactionSheet } from './transaction-sheet'
 import { fetchFintrackBootstrap, fintrackActivityOptions, fintrackGoalsOptions, fintrackKeys } from '@/lib/fintrackClient'
 import { fintrackRequest } from '@/lib/fintrackRequest'
 import type { Account, Category, FintrackBootstrap, FintrackUser, Transaction } from '@/types/fintrack'
-
-type Palette = 'forest' | 'ocean' | 'earth'
-type Theme = 'light' | 'dark'
 
 interface FintrackContextValue {
   categoryDraft: { values: Partial<Transaction>; editing: Transaction | null; returnPath: string; ownerId: string } | null
@@ -42,49 +43,15 @@ interface FintrackContextValue {
   isBusy: (id?: string) => boolean
   openComposer: (transaction?: Transaction | null, initial?: Partial<Transaction>) => void
   applyTransactionChange: (previous: Transaction | null, next: Transaction | null) => void
+  /** Resolves with the typed PIN (or '') on confirm, null on cancel. */
+  ask: (options: AskOptions) => Promise<string | null>
+  notify: (kind: 'success' | 'error', text: string) => void
+  /** Wallet picked on the home screen; new entries start from it. */
+  focusAccountId: string | null
+  setFocusAccountId: (id: string | null) => void
 }
 
 const FintrackContext = createContext<FintrackContextValue | null>(null)
-
-function getPaletteSnapshot(): Palette {
-  const saved = window.localStorage.getItem('fintrack-palette')
-  return saved === 'forest' || saved === 'earth' ? saved : 'ocean'
-}
-
-function subscribePalette(callback: () => void) {
-  window.addEventListener('fintrack:palette-changed', callback)
-  window.addEventListener('storage', callback)
-  return () => {
-    window.removeEventListener('fintrack:palette-changed', callback)
-    window.removeEventListener('storage', callback)
-  }
-}
-
-function getThemeSnapshot(): Theme {
-  const saved = window.localStorage.getItem('fintrack-theme')
-  if (saved === 'light' || saved === 'dark') return saved
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-}
-
-function subscribeTheme(callback: () => void) {
-  const media = window.matchMedia('(prefers-color-scheme: dark)')
-  window.addEventListener('fintrack:theme-changed', callback)
-  window.addEventListener('storage', callback)
-  media.addEventListener('change', callback)
-  return () => {
-    window.removeEventListener('fintrack:theme-changed', callback)
-    window.removeEventListener('storage', callback)
-    media.removeEventListener('change', callback)
-  }
-}
-
-function accountDelta(transaction: Transaction, account: Account) {
-  const amount = Number(transaction.amount)
-  let delta = 0
-  if (transaction.from_account_id === account.id) delta += account.classification === 'liability' && (transaction.type === 'expense' || transaction.type === 'transfer') ? amount : -amount
-  if (transaction.to_account_id === account.id) delta += account.classification === 'liability' && (transaction.type === 'income' || transaction.type === 'transfer') ? -amount : amount
-  return delta
-}
 
 function knownTransactions(data: FintrackBootstrap) {
   return [...data.transactions, ...data.report.transactions].filter((transaction, index, items) => items.findIndex((item) => item.id === transaction.id) === index)
@@ -95,7 +62,7 @@ function rebuildDerived(data: FintrackBootstrap, accounts: Account[], transactio
   const assets = included.filter((account) => account.classification === 'asset').reduce((sum, account) => sum + Number(account.current_balance), 0)
   const liabilities = included.filter((account) => account.classification === 'liability').reduce((sum, account) => sum + Number(account.current_balance), 0)
   const monthly = transactions.filter((transaction) => transaction.transaction_date >= data.report.period_start && transaction.transaction_date <= data.report.period_end)
-  const income = monthly.filter((transaction) => transaction.type === 'income').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
+  const income = monthly.filter((transaction) => reportTransactionType(transaction) === 'income').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
   const expense = monthly.filter((transaction) => reportTransactionType(transaction) === 'expense').reduce((sum, transaction) => sum + Number(transaction.amount), 0)
   const reportFor = (type: 'income' | 'expense') => categorySlices(monthly, data.categories, type)
   const dailyMap = new Map<string, { day: string; income: number; expense: number }>()
@@ -122,8 +89,21 @@ function FintrackState({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const palette = useSyncExternalStore<Palette>(subscribePalette, getPaletteSnapshot, () => 'ocean')
-  const theme = useSyncExternalStore<Theme>(subscribeTheme, getThemeSnapshot, () => 'light')
+  const { palette, theme } = useAppearance()
+  const [asking, setAsking] = useState<(AskOptions & { resolve: (value: string | null) => void }) | null>(null)
+  const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
+  const [focusAccountId, setFocusAccountId] = useState<string | null>(null)
+  const ask = useCallback((options: AskOptions) => new Promise<string | null>(resolve => setAsking({ ...options, resolve })), [])
+  const notify = useCallback((kind: 'success' | 'error', text: string) => setToast({ kind, text }), [])
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 6000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]')
+    meta?.setAttribute('content', coverColors[palette][theme])
+  }, [palette, theme, pathname])
   const shouldBootstrap = !pathname.includes('/login') && !pathname.includes('/register') && !pathname.includes('/reset-pin')
   const query = useQuery({
     queryKey: fintrackKeys.bootstrap,
@@ -187,14 +167,6 @@ function FintrackState({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [budgetNotice])
 
-  const setPalette = useCallback((next: Palette) => {
-    window.localStorage.setItem('fintrack-palette', next)
-    window.dispatchEvent(new Event('fintrack:palette-changed'))
-  }, [])
-  const setTheme = useCallback((next: Theme) => {
-    window.localStorage.setItem('fintrack-theme', next)
-    window.dispatchEvent(new Event('fintrack:theme-changed'))
-  }, [])
   const beginTask = useCallback((id: string, label: string) => setTasks((current) => ({ ...current, [id]: label })), [])
   const endTask = useCallback((id: string) => setTasks((current) => { const next = { ...current }; delete next[id]; return next }), [])
   const isBusy = useCallback((id?: string) => id ? Boolean(tasks[id]) : Object.keys(tasks).length > 0, [tasks])
@@ -217,7 +189,7 @@ function FintrackState({ children }: { children: React.ReactNode }) {
     return rebuildDerived(next, next.accounts, knownTransactions(next))
   }), [updateData])
   const refreshData = useCallback(async () => {
-    await Promise.all([query.refetch(), queryClient.invalidateQueries({ queryKey: ['fintrack', 'activity'] }), queryClient.invalidateQueries({ queryKey: ['fintrack', 'goals'] })])
+    await Promise.all([query.refetch(), queryClient.invalidateQueries({ queryKey: ['fintrack', 'activity'] }), queryClient.invalidateQueries({ queryKey: ['fintrack', 'goals'] }), queryClient.invalidateQueries({ queryKey: ['fintrack', 'recurring'] })])
   }, [query, queryClient])
   const clearCache = useCallback(() => {
     setCategoryDraft(null)
@@ -261,8 +233,8 @@ function FintrackState({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<FintrackContextValue>(() => ({
     categoryDraft: categoryDraft?.ownerId === query.data?.user.id ? categoryDraft : null, manageCategories, resumeTransaction,
-    palette, setPalette, theme, setTheme, data: query.data, user: query.data?.user || null, accounts: query.data?.accounts || [], categories: query.data?.categories || [], transactions: query.data?.transactions || [], loading: shouldBootstrap && query.isPending, error: query.error instanceof Error ? query.error.message : '', setUser, setAccounts, setCategories, updateData, refreshData, clearCache, beginTask, endTask, isBusy, openComposer, applyTransactionChange,
-  }), [categoryDraft, manageCategories, resumeTransaction, palette, setPalette, theme, setTheme, query.data, query.isPending, query.error, shouldBootstrap, setUser, setAccounts, setCategories, updateData, refreshData, clearCache, beginTask, endTask, isBusy, openComposer, applyTransactionChange])
+    palette, setPalette, theme, setTheme, data: query.data, user: query.data?.user || null, accounts: query.data?.accounts || [], categories: query.data?.categories || [], transactions: query.data?.transactions || [], loading: shouldBootstrap && query.isPending, error: query.error instanceof Error ? query.error.message : '', setUser, setAccounts, setCategories, updateData, refreshData, clearCache, beginTask, endTask, isBusy, openComposer, applyTransactionChange, ask, notify, focusAccountId, setFocusAccountId,
+  }), [ask, notify, focusAccountId, categoryDraft, manageCategories, resumeTransaction, palette, theme, query.data, query.isPending, query.error, shouldBootstrap, setUser, setAccounts, setCategories, updateData, refreshData, clearCache, beginTask, endTask, isBusy, openComposer, applyTransactionChange])
   const labels = Object.values(tasks)
   const bootstrapError = query.error as (Error & { status?: number }) | null
 
@@ -270,7 +242,7 @@ function FintrackState({ children }: { children: React.ReactNode }) {
     return (
       <div className="fintrack-app" data-palette={palette} data-theme={theme}>
         <main className="ft-bootstrap-error" role="alert">
-          <WarningCircle size={34} weight="duotone" />
+          <WarningCircle size={34} weight="duotone" aria-hidden="true" />
           <h1>Data FinTrack belum termuat</h1>
           <p>{bootstrapError.message}</p>
           <button className="ft-button ft-button-primary" type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>
@@ -287,25 +259,31 @@ function FintrackState({ children }: { children: React.ReactNode }) {
       <div className="fintrack-app" data-palette={palette} data-theme={theme}>
         <div className="ft-global-loader" data-visible={loaderVisible} role="status" aria-live="polite" aria-hidden={!loaderVisible}><span>{labels.at(-1) || 'Menyelaraskan'}</span><i aria-hidden="true" /></div>
         <div className="ft-page-transition" key={pathname}>{children}</div>
+        {asking && <AskDialog options={asking} onDone={value => { asking.resolve(value); setAsking(null) }} />}
+        <div className="ft-toast-region" aria-live="polite">{toast && <div className="ft-toast" data-kind={toast.kind} role={toast.kind === 'error' ? 'alert' : undefined}><span>{toast.text}</span><button type="button" onClick={() => setToast(null)} aria-label="Tutup pesan"><X size={18} aria-hidden="true" /></button></div>}</div>
         {composer.open && <TransactionModal editing={composer.editing} initial={composer.initial} onClose={() => setComposer({ open: false, editing: null })} />}
-        {budgetNotice && <div className="ft-budget-toast" data-over={budgetNotice.over} role="status" aria-live="assertive"><BellRinging size={19} weight="fill" /><div><strong>{budgetNotice.title}</strong><span>{budgetNotice.message}</span></div><button type="button" onClick={() => setBudgetNotice(null)} aria-label="Tutup notifikasi budget"><X size={15} /></button></div>}
+        {budgetNotice && <div className="ft-budget-toast" data-over={budgetNotice.over} role="status" aria-live="assertive"><BellRinging size={19} weight="fill" aria-hidden="true" /><div><strong>{budgetNotice.title}</strong><span>{budgetNotice.message}</span></div><button type="button" onClick={() => setBudgetNotice(null)} aria-label="Tutup notifikasi budget"><X size={15} /></button></div>}
       </div>
     </FintrackContext.Provider>
   )
 }
 
 function TransactionModal({ editing, initial, onClose }: { editing: Transaction | null; initial?: Partial<Transaction>; onClose: () => void }) {
-  const { accounts, categories, data, loading, beginTask, endTask, applyTransactionChange, refreshData } = useFintrack()
+  const { accounts, categories, data, loading, beginTask, endTask, applyTransactionChange, refreshData, ask, notify } = useFintrack()
+  const isDebt = (id?: string | null) => accounts.find(account => account.id === id)?.classification === 'liability'
+  const title = editing ? (editing.is_adjustment ? 'Penyesuaian saldo' : 'Ubah transaksi') : initial?.type === 'transfer' && isDebt(initial.to_account_id) ? 'Bayar utang' : isDebt(initial?.from_account_id) ? 'Tambah utang' : 'Catat'
+
   function saved(transaction: Transaction, close: (force?: boolean) => void) {
     applyTransactionChange(editing, transaction)
     void refreshData()
     close(true)
+    notify('success', 'Tersimpan.')
   }
 
   async function removeTransaction(close: (force?: boolean) => void) {
-    if (!editing || !window.confirm('Hapus transaksi ini dan kembalikan perubahan saldonya?')) return
-    const pin = data?.has_pin ? window.prompt('Masukkan PIN konfirmasi 6 digit') : null
-    if (data?.has_pin && !pin) return
+    if (!editing) return
+    const pin = await ask({ title: 'Hapus transaksi ini?', message: 'Saldo dompet dikembalikan.', confirm: 'Hapus', danger: true, pin: data?.has_pin })
+    if (pin === null) return
     beginTask('transaction-delete', 'Menghapus transaksi')
     try {
       const response = await fintrackRequest(`/api/fintrack/transactions/${editing.id}`, { method: 'DELETE', headers: pin ? { 'x-fintrack-pin': pin } : {} })
@@ -314,17 +292,17 @@ function TransactionModal({ editing, initial, onClose }: { editing: Transaction 
       applyTransactionChange(editing, null)
       void refreshData()
       close(true)
-    } catch (error) { window.alert(error instanceof Error ? error.message : 'Transaksi tidak dapat dihapus') } finally { endTask('transaction-delete') }
+      notify('success', 'Transaksi dihapus.')
+    } catch (error) { notify('error', error instanceof Error ? error.message : 'Transaksi tidak dapat dihapus') } finally { endTask('transaction-delete') }
   }
 
   return (
     <TransactionSheet onClose={onClose}>{close => <>
-
-        <div className="ft-modal-header"><div><p>Transaksi</p><h2 id="transaction-modal-title">{editing ? 'Perbarui catatan' : 'Catat transaksi'}</h2></div><button className="ft-icon-button" type="button" onClick={() => close()} aria-label="Tutup pencatatan"><X size={19} /></button></div>
-        <div className="ft-modal-body" data-updating={loading}>
-          {accounts.length === 0 && !loading ? <div className="ft-empty ft-modal-empty"><div><strong>Buat dompet terlebih dahulu</strong><p>Transaksi membutuhkan dompet sebagai sumber atau tujuan saldo.</p><Link href="/fintrack/manage" className="ft-button ft-button-primary" onClick={onClose}>Kelola dompet</Link></div></div> : <TransactionForm key={editing?.id || 'new'} accounts={accounts} categories={categories} editing={editing} initial={initial} onCancelEdit={close} onDelete={editing ? () => removeTransaction(close) : undefined} onSaved={transaction => saved(transaction, close)} />}
-        </div>
-      </>}</TransactionSheet>
+      <SheetHeader title={title} onClose={() => close()} />
+      <div className="ft-modal-body" data-updating={loading}>
+        {accounts.length === 0 && !loading ? <div className="ft-empty"><strong>Buat dompet dulu</strong><p>Transaksi butuh dompet.</p><Link href="/fintrack/manage" className="ft-button ft-button-primary" onClick={onClose}>Kelola dompet</Link></div> : <TransactionForm key={editing?.id || 'new'} accounts={accounts} categories={categories} editing={editing} initial={initial} onCancelEdit={close} onDelete={editing ? () => removeTransaction(close) : undefined} onSaved={transaction => saved(transaction, close)} />}
+      </div>
+    </>}</TransactionSheet>
   )
 }
 

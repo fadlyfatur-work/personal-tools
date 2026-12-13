@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import type { FintrackBootstrap, FintrackReport, Goal } from '@/types/fintrack'
 import { fintrackRequest } from './fintrackRequest'
+import type { Recurring } from './fintrackRecurring'
 
 export const fintrackKeys = {
   bootstrap: ['fintrack', 'bootstrap'] as const,
@@ -42,4 +43,18 @@ export async function fetchFintrackBootstrap(): Promise<FintrackBootstrap> {
     throw error
   }
   return response.json()
+}
+
+export function fintrackRecurringOptions() {
+  return queryOptions({
+    queryKey: ['fintrack', 'recurring'],
+    staleTime: 5 * 60 * 1000,
+    refetchOnMount: true,
+    queryFn: async (): Promise<{ available: boolean; data: Recurring[] }> => {
+      const response = await fintrackRequest('/api/fintrack/recurring')
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error || 'Jadwal rutin gagal dimuat')
+      return body
+    },
+  })
 }
