@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FinTrack">
+  <rect width="512" height="512" rx="112" fill="#062f2a"/>
+  <path d="M146 120h256l-46 76H146zM146 316h112l-46 76h-66z" fill="#f3efe2"/>
+  <path d="M146 218h184l-46 76H146z" fill="#e9d5a4"/>
+</svg>

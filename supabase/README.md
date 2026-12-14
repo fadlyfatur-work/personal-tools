@@ -14,7 +14,7 @@ Setelah migrasi katalog/verifikasi AHSP Oktober, jalankan `migrations/2026111900
 
 ## Laporan ASB
 
-Terapkan migration `202611110001_report.sql`, `202611170001_report_optional_correction.sql`, lalu `202611180001_report_recaps.sql` secara manual untuk `/report`, atau gunakan file lokal `.next/report-activation.sql` dari `node scripts/setup-report.mjs prepare` untuk menyiapkan schema, dua PIN dan sumber PDF awal. PIN awal dibaca dari environment/file lokal yang diabaikan Git; migration yang dikomit tidak memuat nilainya. File aktivasi privat, tidak menimpa PIN/laporan lama. Lihat [panduan laporan](../docs/report.md).
+Terapkan migration `202611110001_report.sql`, `202611170001_report_optional_correction.sql`, lalu `202611180001_report_recaps.sql` secara manual untuk `/report` (database berisi rekap lama juga perlu `202611180002_report_derived_package_counts.sql` dan `202612140001_report_integration_received_only.sql`), atau gunakan file lokal `.next/report-activation.sql` dari `node scripts/setup-report.mjs prepare` untuk menyiapkan schema, dua PIN dan sumber PDF awal. PIN awal dibaca dari environment/file lokal yang diabaikan Git; migration yang dikomit tidak memuat nilainya. File aktivasi privat, tidak menimpa PIN/laporan lama. Lihat [panduan laporan](../docs/report.md).
 
 ## Office Suite
 

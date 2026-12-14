@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FinTrack">
+  <rect width="512" height="512" rx="112" fill="#062f2a"/>
+  <path d="M146 120h256l-46 76H146zM146 316h112l-46 76h-66z" fill="#f3efe2"/>
+  <path d="M146 218h184l-46 76H146z" fill="#e9d5a4"/>
+  <rect x="270" y="314" width="116" height="88" rx="18" fill="#e9d5a4"/>
+  <path d="M290 332h76" stroke="#062f2a" stroke-width="10" stroke-linecap="round"/>
+  <path d="M386 344h-38a18 18 0 0 0 0 36h38" fill="#062f2a"/>
+  <circle cx="352" cy="362" r="7" fill="#e9d5a4"/>
+</svg>

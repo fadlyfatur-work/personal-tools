@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fintrack-shell-v6'
+const CACHE_NAME = 'fintrack-shell-v8'
 const SHELL_ASSETS = ['/fintrack-icon-192.png', '/fintrack-icon-512.png', '/fintrack-maskable-512.png', '/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {

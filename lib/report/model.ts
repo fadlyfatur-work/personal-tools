@@ -217,9 +217,11 @@ export function provinceSummary(p:ProvinceReport) {
   const totalPackages=confirmed.length,integratedPackages=confirmed.filter(pkg=>['ready','received'].includes(workflowStatusOf(pkg))).length
   const progress=overallProgress(p,confirmed)
   const overallPercent=weightedProgressPercent(progress)
+  // integratedPackages = siap integrasi (ready + received). Integrasi hanya bertambah setelah diterima SIPD.
+  const receivedPackages=progress.integratedDone
   const accountStage=ROLES.slice(4).some(role=>p.accounts[role].status==='ada')?3:ROLES.slice(1,4).some(role=>p.accounts[role].status==='ada')?2:p.accounts.sekda.status==='ada'?1:0
   const positionStage=confirmed[0]?.environment==='production'?4:accountStage
-  return {accountStage,positionStage,active,confirmed,totalPackages,integratedPackages,completeDetails:true,completedSteps:confirmed.reduce((sum,pkg)=>sum+(['pu','bpkad','apip'] as const).filter(step=>pkg[step]==='selesai').length,0),percent:integration(totalPackages,integratedPackages),overallPercent,integrationComplete:totalPackages>0&&integratedPackages===totalPackages}
+  return {accountStage,positionStage,active,confirmed,totalPackages,integratedPackages,receivedPackages,completeDetails:true,completedSteps:confirmed.reduce((sum,pkg)=>sum+(['pu','bpkad','apip'] as const).filter(step=>pkg[step]==='selesai').length,0),percent:integration(totalPackages,receivedPackages),overallPercent,integrationComplete:totalPackages>0&&receivedPackages===totalPackages}
 }
 function overallProgress(p:ProvinceReport,confirmed:ReportPackage[]=p.packages.filter(pkg=>pkg.active&&pkg.name.trim()&&packageConfirmationStatus(pkg)==='confirmed')) {
   return {
@@ -249,13 +251,14 @@ export function countPackageEnvironments(packages:ReportPackage[]){
 export function sortProvinces(rows:ProvinceReport[]):ProvinceReport[] {
   const sourceOrder=new Map<string,number>(PROVINCES.map(([id],index)=>[id,index]))
   return rows.map(province=>{
-    const {totalPackages,completedSteps,positionStage}=provinceSummary(province)
+    const {totalPackages,completedSteps,positionStage,overallPercent}=provinceSummary(province)
     const roles=ROLES.filter(role=>province.accounts[role].status==='ada').length
     const hasPackage=Number(province.packages.some(pkg=>pkg.active&&pkg.name.trim()&&packageConfirmationStatus(pkg)!=='cancelled'))
     const hasProgress=Number(positionStage>0||completedSteps>0||totalPackages>0)
-    return {province,roles,hasPackage,completedSteps,positionStage,hasProgress}
+    return {province,roles,hasPackage,completedSteps,positionStage,hasProgress,overallPercent}
   }).sort((a,b)=>
-    Number(b.positionStage===4)-Number(a.positionStage===4)
+    b.overallPercent-a.overallPercent
+    ||Number(b.positionStage===4)-Number(a.positionStage===4)
     ||b.hasProgress-a.hasProgress
     ||(a.hasProgress?b.roles-a.roles||b.completedSteps-a.completedSteps||b.hasPackage-a.hasPackage:b.hasPackage-a.hasPackage)
     ||b.positionStage-a.positionStage
@@ -280,5 +283,5 @@ export function summarize(doc:ReportDocument) {
     integratedDone:total.integratedDone+progress.integratedDone,
     otherDone:total.otherDone+progress.otherDone,
   }),{accountsDone:0,accountsTotal:0,stageFourDone:0,packages:0,integratedDone:0,otherDone:0})
-  return {provinceCount:doc.provinces.length,roles,provincesWithAccounts:doc.provinces.filter(p=>ROLES.some(role=>p.accounts[role].status==='ada')).length,accountCount:accountEntries.reduce((sum,a)=>sum+(recordedAccountCount(a)??0),0),accountCountComplete:accountEntries.every(a=>a.count!==null),packageCoverage,integratedCoverage,totalPackages,integratedPackages,integrationPercent:packageCoverage===doc.provinces.length&&integratedCoverage===doc.provinces.length?integration(totalPackages,integratedPackages):null,overallProgressPercent:nationalProgress.accountsTotal?weightedProgressPercent(nationalProgress):null,completedSteps:doc.provinces.reduce((sum,p)=>sum+provinceSummary(p).completedSteps,0)}
+  return {provinceCount:doc.provinces.length,roles,provincesWithAccounts:doc.provinces.filter(p=>ROLES.some(role=>p.accounts[role].status==='ada')).length,accountCount:accountEntries.reduce((sum,a)=>sum+(recordedAccountCount(a)??0),0),accountCountComplete:accountEntries.every(a=>a.count!==null),packageCoverage,integratedCoverage,totalPackages,integratedPackages,receivedPackages:nationalProgress.integratedDone,integrationPercent:packageCoverage===doc.provinces.length&&integratedCoverage===doc.provinces.length?integration(totalPackages,nationalProgress.integratedDone):null,overallProgressPercent:nationalProgress.accountsTotal?weightedProgressPercent(nationalProgress):null,completedSteps:doc.provinces.reduce((sum,p)=>sum+provinceSummary(p).completedSteps,0)}
 }

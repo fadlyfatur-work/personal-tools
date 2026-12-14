@@ -73,7 +73,7 @@ export function createReportPdf(snapshot: ReportSnapshot): jsPDF {
     ...['Sekda', 'Kepala Dinas', 'Kepala BPKAD', 'APIP', 'Penyusun Harga', 'Penyusun ASB']
       .map((label, i) => ({label, count: summary.roles[i]})),
     {label: 'Total ASB', count: summary.totalPackages},
-    {label: 'Paket integrasi SIPD', count: summary.integratedPackages},
+    {label: 'Paket integrasi SIPD', count: summary.receivedPackages},
   ]
   const metricGap = 7, metricWidth = (contentWidth - (metrics.length - 1) * metricGap) / metrics.length
   metrics.forEach(({label, count}, i) => {

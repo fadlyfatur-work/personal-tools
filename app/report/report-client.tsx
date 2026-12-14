@@ -203,10 +203,10 @@ function matchesQuickFilter(p:ProvinceReport,stage:FilterStage,status:FilterStat
   const {confirmed:active}=provinceSummary(p),workflow=active.map(workflowStatusOf)
   const matchesPackage=()=>status==='nd'?!active.length:status==='selesai'?workflow.includes('received'):status==='proses'?workflow.some(value=>['pu','bpkad','apip','ready','returned_pu','returned_bpkad'].includes(value)):status==='not-started'?active.some(pkg=>pkg.pu==='-'&&pkg.bpkad==='-'&&pkg.apip==='-'):false
   const matchesIntegration=()=>{
-    const {totalPackages,integratedPackages}=provinceSummary(p)
+    const {totalPackages,integratedPackages,receivedPackages}=provinceSummary(p)
     if(totalPackages===0)return status==='nd'
-    if(status==='selesai')return integratedPackages===totalPackages
-    if(status==='proses')return integratedPackages>0&&integratedPackages<totalPackages
+    if(status==='selesai')return receivedPackages===totalPackages
+    if(status==='proses')return integratedPackages>0&&receivedPackages<totalPackages
     if(status==='not-started')return integratedPackages===0
     return false
   }
@@ -536,8 +536,8 @@ export default function ReportClient(){
                   <small>Paket aktif terkonfirmasi</small>
                 </article>
                 <article className={s.reportSummaryCard}><span>Paket integrasi SIPD</span>
-                  <SummaryValue value={summary.integratedPackages} previous={previousSummary?.integratedPackages}/>
-                  <small>Siap integrasi atau diterima SIPD</small>
+                  <SummaryValue value={summary.receivedPackages} previous={previousSummary?.receivedPackages}/>
+                  <small>Sudah diterima SIPD</small>
                 </article>
               </div>
             </details>}
