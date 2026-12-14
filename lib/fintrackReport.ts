@@ -106,6 +106,30 @@ export function buildFintrackReport(month: string, cutoffDay: number, transactio
   }
 }
 
+// PostgREST puts `in` lists in the URL, so a few hundred IDs make the request fail. A response also holds at most 1000 rows.
+const ID_BATCH = 200
+const ROW_PAGE = 1000
+
+async function walletTransactionIds(accountIds: string[]) {
+  const ids = new Set<string>()
+  for (let from = 0; accountIds.length; from += ROW_PAGE) {
+    const { data, error } = await supabaseAdmin.from('fintrack_transaction_entries').select('transaction_id').in('account_id', accountIds).order('transaction_id').range(from, from + ROW_PAGE - 1)
+    if (error) throw error
+    for (const entry of data || []) ids.add(entry.transaction_id as string)
+    if (!data || data.length < ROW_PAGE) break
+  }
+  return [...ids]
+}
+
+async function postedTransactions(ids: string[], start: string, end: string) {
+  const batches = Array.from({ length: Math.ceil(ids.length / ID_BATCH) }, (_, index) => ids.slice(index * ID_BATCH, (index + 1) * ID_BATCH))
+  const results = await Promise.all(batches.map(batch => supabaseAdmin.from('fintrack_transactions').select('*').in('id', batch).eq('status', 'posted').gte('transaction_date', start).lte('transaction_date', end)))
+  return results.flatMap(({ data, error }) => {
+    if (error) throw error
+    return (data || []) as Transaction[]
+  })
+}
+
 export async function getFintrackReport(userId: string, month: string, requestedCutoffDay?: number, accountId?: string | null, parentId?: string | null): Promise<FintrackReport> {
   const planId = await getOwnedPlanId(userId)
   const profile = requestedCutoffDay ? null : await supabaseAdmin.from('fintrack_users').select('month_cutoff_day').eq('id', userId).single()
@@ -131,26 +155,21 @@ export async function getFintrackReport(userId: string, month: string, requested
     ...(memberships.data || []).map((row) => (row.fintrack_accounts as unknown as { plan_id: string }).plan_id),
   ])]
 
-  const [ownedTransactions, sharedEntries, categoriesResult] = await Promise.all([
+  const [ownedTransactions, entryIds, categoriesResult] = await Promise.all([
     planId
       ? supabaseAdmin.from('fintrack_transactions').select('*').eq('plan_id', planId).eq('status', 'posted').gte('transaction_date', trendRange.start).lte('transaction_date', currentRange.end)
       : Promise.resolve({ data: [], error: null }),
-    accessibleAccountIds.length
-      ? supabaseAdmin.from('fintrack_transaction_entries').select('transaction_id').in('account_id', accessibleAccountIds)
-      : Promise.resolve({ data: [], error: null }),
+    walletTransactionIds(accessibleAccountIds),
     planIds.length
       ? supabaseAdmin.from('fintrack_categories').select('id, name, emoji, parent_id').in('plan_id', planIds)
       : Promise.resolve({ data: [], error: null }),
   ])
-  if (ownedTransactions.error || sharedEntries.error || categoriesResult.error) throw ownedTransactions.error || sharedEntries.error || categoriesResult.error
+  if (ownedTransactions.error || categoriesResult.error) throw ownedTransactions.error || categoriesResult.error
 
-  const sharedTransactionIds = [...new Set((sharedEntries.data || []).map((entry) => entry.transaction_id))]
-  const sharedTransactions = sharedTransactionIds.length
-    ? await supabaseAdmin.from('fintrack_transactions').select('*').in('id', sharedTransactionIds).eq('status', 'posted').gte('transaction_date', trendRange.start).lte('transaction_date', currentRange.end)
-    : { data: [], error: null }
-  if (sharedTransactions.error) throw sharedTransactions.error
+  const loaded = new Set((ownedTransactions.data || []).map((transaction) => transaction.id))
+  const sharedTransactions = await postedTransactions(entryIds.filter((id) => !loaded.has(id)), trendRange.start, currentRange.end)
 
-  const all = ([...(ownedTransactions.data || []), ...(sharedTransactions.data || [])] as Transaction[])
+  const all = ([...(ownedTransactions.data || []), ...sharedTransactions] as Transaction[])
     .filter((transaction) => !accountId || transaction.from_account_id === accountId || transaction.to_account_id === accountId)
   const categories = categoriesResult.data || []
   const scoped = parentId ? all.filter(item => item.category_id === parentId || categories.some(category => category.id === item.category_id && category.parent_id === parentId)) : all

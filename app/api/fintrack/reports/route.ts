@@ -49,7 +49,8 @@ export async function GET(request: NextRequest) {
     const paged = { ...report, calendar_days: [...dayMap.values()], transactions: selectedTransactions.slice(offset, offset + pageSize), transaction_total: selectedTransactions.length, transaction_page: page, transaction_page_size: pageSize }
     const data = includeTrendDetails ? paged : { ...paged, daily: [], weekly: [], trend_detail_loaded: false }
     return NextResponse.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
-  } catch {
+  } catch (error) {
+    console.error('Laporan FinTrack gagal dimuat', error)
     return NextResponse.json({ error: 'Laporan gagal dimuat' }, { status: 500 })
   }
 }
