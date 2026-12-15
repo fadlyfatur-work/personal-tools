@@ -287,6 +287,41 @@
 - [ ] **Step 4:** `node scripts/test-office-editors.mjs` PASS. `npx tsc --noEmit` dan `npx eslint app/office` bersih.
 - [ ] **Step 5:** Commit `refactor(office): editors in panels and modals, drop list view`.
 
+### Task 7b: Rapat sebagai katalog catatan dengan "Rapihkan dengan AI" (perubahan dari pengguna, 2026-12-15)
+
+Permintaan pengguna di tengah eksekusi menggantikan desain Rapat di spec:
+1. Halaman awal: katalog catatan rapat (baris rapat: nama, tanggal; cari nama).
+2. "Tambah catatan" membuka form.
+3. Isian hanya **Nama rapat**, **Tanggal rapat** (bawaan hari ini, Asia/Jakarta), dan **Deskripsi** (textarea polos seperti Notepad, monospace, tanpa editor kaya).
+4. Tombol **Simpan** dan **Rapihkan dengan AI**.
+5. AI merapikan deskripsi: memperbaiki salah ketik, memparafrasekan kalimat menjadi formal, dan memilih bahasa baku untuk laporan. Struktur bagian dipertahankan dan fakta tidak ditambah. Hasilnya menggantikan isi textarea dan belum tersimpan sampai Simpan ditekan; "Batalkan rapihkan" mengembalikan teks sebelumnya.
+6. Deskripsi baru sudah berisi kepala bagian: `PEMBAHASAN`, `TANYA JAWAB`, `TINDAK LANJUT`, `KEPUTUSAN`.
+
+**Files:**
+- Create: `lib/office/meeting-note.ts`, `app/api/office/meetings/tidy/route.ts`
+- Modify: `app/office/meetings/notes.tsx`, `app/office/meetings/page.tsx`
+- Test: `scripts/test-office-meetings.mjs`
+
+**Interfaces:**
+- `MEETING_TEMPLATE: string`: empat kepala bagian dipisah baris kosong.
+- `meetingDraft(today: string): {title: string; date: string; description: string}`: `date` = today, `description` = `MEETING_TEMPLATE`.
+- `toMeetingRecord(d): {title, held_at, discussion}`: `held_at` = `${date}T09:00:00+07:00`; field lain memakai bawaan `meetingSchema`. Tidak ada perubahan DB.
+- `tidyPrompt(text: string): string` dan `parseTidy(raw: string): string` (buang pagar kode; tolak hasil kosong atau hasil yang kehilangan salah satu kepala bagian yang ada di input).
+- `POST /api/office/meetings/tidy` body `{text}` (≤20000 karakter, wajib login lewat `getToolsContext`, rate limit pola `lib/rateLimit` yang ada) → `{text}`. Memakai `GEMINI_API_KEY` dan `OFFICE_AI_MODEL` (bawaan sama dengan Fintrack). Tanpa kunci → 503 `{code:'AI_DISABLED'}`. `GET` → `{enabled: boolean}`. Tombol AI hanya dirender saat `enabled`.
+
+- [ ] **Step 1:** Tes `scripts/test-office-meetings.mjs`:
+  - `meetingDraft('2026-12-15')` berisi keempat kepala bagian berurutan.
+  - `toMeetingRecord` menghasilkan objek yang lolos `meetingSchema`.
+  - `parseTidy` membuang ````text`` dan melempar error bila kepala `KEPUTUSAN` hilang.
+  - `tidyPrompt` memuat teks asli dan instruksi "jangan menambah fakta".
+- [ ] **Step 2:** Jalankan dan pastikan FAIL.
+- [ ] **Step 3:** Implementasi:
+  - katalog memakai `Toolbar` + `SearchBox` + baris;
+  - form dibuka di `Modal` (tambah) dan di `SidePanel` (buka/sunting);
+  - catatan lama dengan field lain tetap terbuka dan field lainnya dipertahankan saat disimpan.
+- [ ] **Step 4:** Tes PASS. `npx tsc --noEmit` dan `npx eslint app/office/meetings lib/office app/api/office` bersih.
+- [ ] **Step 5:** Commit `feat(office): meeting notes catalog with AI tidy`.
+
 ### Task 8: Generator surat, Change Tracker, Pengguna, Ruang kerja ke pola bersama
 
 **Files:**
