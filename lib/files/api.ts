@@ -7,6 +7,7 @@ import {getToolsContext,ToolsError,toolsJson} from '@/lib/tools/server'
 import {sharedRateLimit,trustedSource} from '@/lib/tools/limits'
 import {hashPin,normalizePin,verifyPin} from '@/lib/documents/pin'
 import {documentSecret,readJson} from '@/lib/documents/server'
+import {downloadName,renameSchema} from './names'
 
 export const FILES_BUCKET='files-private'
 export const MAX_FILE_BYTES=50*1024*1024
@@ -56,7 +57,6 @@ async function listItems(roomId:string){
   const{data,error}=await supabaseAdmin.from('file_room_items').select(itemColumns).eq('room_id',roomId).eq('status','ready').order('created_at',{ascending:false}).limit(500);dbError(error)
   return data||[]
 }
-function downloadName(name:string,key:string){const ext=/\.[a-z0-9]{1,10}$/i.exec(key)?.[0]||'';return ext&&!name.toLowerCase().endsWith(ext.toLowerCase())?`${name}${ext}`:name}
 function parse<T>(schema:z.ZodType<T>,value:unknown):T{const result=schema.safeParse(value);if(!result.success)throw new ToolsError(400,'Isian tidak lengkap atau tidak valid.','VALIDATION_FAILED');return result.data}
 function pinOf(value:string){try{return normalizePin(value)}catch{throw new ToolsError(400,'PIN harus berisi 5–12 digit angka.','PIN_FORMAT')}}
 
@@ -175,6 +175,12 @@ export async function handleFilesRequest(request:Request){
       if(!item.storage_key||!found?.length)throw new ToolsError(409,'File belum terunggah. Coba unggah ulang.','UPLOAD_MISSING')
       const{error:updateError}=await supabaseAdmin.from('file_room_items').update({status:'ready'}).eq('id',parts[4]);dbError(updateError)
       return toolsJson({success:true})
+    }
+    if(method==='PATCH'&&parts[4]&&!parts[5]){
+      const{name}=parse(renameSchema,await readJson(request))
+      const{data:item,error}=await supabaseAdmin.from('file_room_items').update({name}).eq('id',validId(parts[4])).eq('room_id',room.id).select('id,name').maybeSingle();dbError(error)
+      if(!item)throw new ToolsError(404,'Berkas tidak ditemukan.','NOT_FOUND')
+      return toolsJson(item)
     }
     if(method==='DELETE'&&parts[4]){
       const{data:item,error}=await supabaseAdmin.from('file_room_items').select('storage_key').eq('id',validId(parts[4])).eq('room_id',room.id).maybeSingle();dbError(error)

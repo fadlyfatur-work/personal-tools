@@ -65,15 +65,15 @@ export function Modal({title,open,onClose,busy=false,wide=false,children}:{title
   </dialog>
 }
 
-export function Wizard({steps,step,canNext,onBack,onNext,nextLabel,children}:{steps:string[];step:number;canNext:boolean;onBack():void;onNext():void;nextLabel?:string;children:ReactNode}){
+export function Wizard({steps,step,canNext,onBack,onNext,nextLabel,canBack=true,busy=false,children}:{steps:string[];step:number;canNext:boolean;onBack():void;onNext():void;nextLabel?:string;canBack?:boolean;busy?:boolean;children:ReactNode}){
   const last=step===steps.length-1
   return <div className={s.wizard}>
     <ol className={s.steps}>{steps.map((label,index)=><li key={label} aria-current={index===step?'step':undefined} data-done={index<step||undefined}>{label}</li>)}</ol>
     <p className={s.muted}>Langkah {step+1} dari {steps.length}</p>
     <div className={s.wizardBody}>{children}</div>
     <footer className={s.wizardFoot}>
-      {step>0&&<button type="button" className={s.secondary} onClick={onBack}>Kembali</button>}
-      <button type="button" className={s.button} disabled={!canNext} onClick={onNext}>{last?(nextLabel??'Simpan'):'Lanjut'}</button>
+      {step>0&&canBack&&<button type="button" className={s.secondary} disabled={busy} onClick={onBack}>Kembali</button>}
+      <button type="button" className={s.button} disabled={!canNext||busy} onClick={onNext}>{last?(nextLabel??'Simpan'):'Lanjut'}</button>
     </footer>
   </div>
 }
