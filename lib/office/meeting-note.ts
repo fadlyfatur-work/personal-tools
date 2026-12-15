@@ -1,0 +1,42 @@
+export const MEETING_HEADINGS=['PEMBAHASAN','TANYA JAWAB','TINDAK LANJUT','KEPUTUSAN'] as const
+export const MEETING_TEMPLATE=MEETING_HEADINGS.map(head=>`${head}\n\n`).join('\n')
+
+export type MeetingDraft={title:string;date:string;description:string}
+
+export function meetingDraft(today:string):MeetingDraft{return {title:'',date:today,description:MEETING_TEMPLATE}}
+
+export function meetingDate(iso:string){
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso))
+}
+
+// Notes store only a date; 09:00 WIB keeps the day stable in every timezone.
+export function toMeetingRecord(draft:MeetingDraft,previous:Record<string,unknown>={}){
+  return {...previous,title:draft.title.trim(),held_at:`${draft.date}T09:00:00+07:00`,discussion:draft.description}
+}
+
+export function tidyPrompt(text:string){
+  return [
+    'Anda penyunting notulen rapat instansi pemerintah di Indonesia.',
+    'Rapikan teks notulen di bawah ini:',
+    '- perbaiki salah ketik dan ejaan sesuai PUEBI/EYD;',
+    '- parafrasekan kalimat menjadi kalimat formal yang lazim dalam laporan dinas;',
+    '- pakai pilihan kata baku, ringkas, dan jelas;',
+    '- pertahankan semua kepala bagian (PEMBAHASAN, TANYA JAWAB, TINDAK LANJUT, KEPUTUSAN) persis seperti tertulis, beserta urutannya;',
+    '- jangan menambah fakta, nama, angka, atau tanggal yang tidak ada di teks asli, dan jangan membuang informasi;',
+    '- bagian yang kosong tetap kosong.',
+    'Balas hanya dengan teks notulen yang sudah dirapikan, tanpa pengantar dan tanpa markdown.',
+    '',
+    '--- TEKS ASLI ---',
+    text,
+  ].join('\n')
+}
+
+export function parseTidy(raw:string,input:string){
+  const text=raw.trim().replace(/^```[a-z]*\s*\n?/i,'').replace(/\n?```$/,'').trim()
+  if(!text)throw new Error('AI tidak mengembalikan teks. Coba lagi.')
+  for(const head of MEETING_HEADINGS){
+    const inInput=new RegExp(`^${head}\\s*$`,'m').test(input)
+    if(inInput&&!new RegExp(`^${head}\\s*$`,'m').test(text))throw new Error(`Hasil AI menghilangkan bagian ${head}. Teks tidak diubah.`)
+  }
+  return text
+}

@@ -54,12 +54,12 @@ export function SidePanel({title,open,onClose,children}:{title:ReactNode;open:bo
   </aside>
 }
 
-export function Modal({title,open,onClose,busy=false,children}:{title:ReactNode;open:boolean;onClose():void;busy?:boolean;children:ReactNode}){
+export function Modal({title,open,onClose,busy=false,wide=false,children}:{title:ReactNode;open:boolean;onClose():void;busy?:boolean;wide?:boolean;children:ReactNode}){
   const id=useId()
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{if(open&&ref.current&&!ref.current.open)ref.current.showModal()},[open])
   if(!open)return null
-  return <dialog ref={ref} className={s.modal} aria-labelledby={id} onCancel={event=>{event.preventDefault();if(!busy)onClose()}}>
+  return <dialog ref={ref} className={`${s.modal} ${wide?s.modalWide:''}`} aria-labelledby={id} onCancel={event=>{event.preventDefault();if(!busy)onClose()}}>
     <header className={s.panelHead}><h2 id={id}>{title}</h2><button type="button" className={s.ghost} onClick={onClose} disabled={busy} aria-label="Tutup">×</button></header>
     <div className={s.modalBody}>{children}</div>
   </dialog>
