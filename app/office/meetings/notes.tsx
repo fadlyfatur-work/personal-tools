@@ -2,8 +2,9 @@
 import { useMemo, useState } from 'react'
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { ToolsShell } from '@/app/tools/components/tools-shell'
-import { useTools } from '@/lib/tools/client'
+import { RequireAccount, useOffice } from '@/app/office/ui/shell'
+import { Toolbar, ui } from '@/app/office/ui'
+
 import type { OfficeRecord } from '@/lib/office/domain'
 import { Message, displayTime, type Detail, type Member, useOfficeApi } from '../workspace'
 import { useDebounced } from '../use-debounced'
@@ -23,7 +24,7 @@ export function MeetingNotes() {
 }
 
 function MeetingsPage() {
-  const tools = useTools()
+  const tools = useOffice()
   const api = useOfficeApi(tools.workspaceId)
   const qc = useQueryClient()
   const [q, setQ] = useState('')
@@ -83,7 +84,7 @@ function MeetingsPage() {
   const items = ((data.action_items ?? []) as ActionItem[])
   const taskOf = (id: string) => detail.data?.action_items.find(row => row.id === id)?.task_id
 
-  return <ToolsShell title="Rapat" description="Simpan keputusan rapat dan ubah action item menjadi task di papan." section="office" tools={tools}>
+  return <RequireAccount feature="Rapat"><Toolbar title="Rapat"/><div className={ui.page}>
     <div className={m.layout}>
       <section className={m.list} aria-label="Daftar rapat">
         <div className={m.listHead}>
@@ -141,5 +142,5 @@ function MeetingsPage() {
         </>}
       </article>
     </div>
-  </ToolsShell>
+  </div></RequireAccount>
 }

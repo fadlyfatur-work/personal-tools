@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { ToolsShell } from '@/app/tools/components/tools-shell'
-import { useTools } from '@/lib/tools/client'
+import { RequireAccount, useOffice } from '@/app/office/ui/shell'
+import { Toolbar, ui } from '@/app/office/ui'
+
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseBrowser } from '@/lib/supabaseBrowser'
 import { canEdit, isOverdue, statusLabels } from '@/lib/office/domain'
@@ -64,7 +65,7 @@ function dueInfo(card: BoardCard): { text: string; tone: 'danger' | 'warn' | 'mu
 }
 
 function BoardPage() {
-  const tools = useTools()
+  const tools = useOffice()
   const api = useOfficeApi(tools.workspaceId)
   const qc = useQueryClient()
   const key = useMemo(() => ['board', tools.workspaceId], [tools.workspaceId])
@@ -178,7 +179,7 @@ function BoardPage() {
 
   const cellProps = { writable, editable, nameOf, onOpen: setSelected, onPrefetch: prefetch, onDrop: drop, onMove: (id: string, status: Status) => move.mutate({ id, status }), onCreate: (title: string, status: Status, assignee: string | null | undefined) => create.mutate({ title, status, assignee_id: assignee === undefined ? userId : assignee }) }
 
-  return <ToolsShell title="Papan Tugas" description="Pantau progres tiap personil. Geser kartu antar kolom, buka kartu untuk detail, aktivitas, dan bukti." section="office" tools={tools}>
+  return <RequireAccount feature="Papan tugas"><Toolbar title="Papan tugas"/><div className={ui.page}>
     {board.isPending ? <p role="status" className={b.loading}>Memuat papan…</p> : board.isError ? <><Message error={board.error.message} /><button className={s.secondary} onClick={() => void board.refetch()}>Coba lagi</button></> : <>
       <div className={b.toolbar}>
         <label className={b.search}><span className={b.sr}>Cari task</span><input className={s.input} type="search" placeholder="Cari judul atau kategori" value={filters.q} onChange={e => set({ q: e.target.value })} /></label>
@@ -227,7 +228,7 @@ function BoardPage() {
 
       {selected && <TaskDrawer key={selected} id={selected} api={api} workspaceId={tools.workspaceId} board={data!} onSelect={setSelected} onClose={() => setSelected(null)} />}
     </>}
-  </ToolsShell>
+  </div></RequireAccount>
 }
 
 type CellProps = {

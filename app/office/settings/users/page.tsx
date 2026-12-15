@@ -1,13 +1,14 @@
 'use client'
 import {useEffect,useState,type FormEvent} from 'react'
-import {ToolsShell} from '../components/tools-shell'
-import {toolsRequest,useTools} from '@/lib/tools/client'
-import s from '../tools.module.css'
+import { RequireAccount, useOffice } from '@/app/office/ui/shell'
+import { Toolbar, ui } from '@/app/office/ui'
+import { toolsRequest } from '@/lib/tools/client'
+import s from '@/app/tools/tools.module.css'
 
 type SuiteUser={user_id:string;name:string;email:string;is_suite_admin:boolean;is_template_admin:boolean;is_active:boolean;revision:number}
 export default function UsersPage(){
- const tools=useTools()
- return <ToolsShell title="Pengguna" description="Kelola akun dan hak akses Personal Tools." tools={tools}>{tools.context?.isSuiteAdmin?<UserManager key={tools.context.userId} actor={tools.context.userId}/>:<p className={s.error} role="alert">Halaman ini hanya untuk admin aplikasi.</p>}</ToolsShell>
+ const tools=useOffice()
+ return <RequireAccount feature="Pengguna"><Toolbar title="Pengguna"/><div className={ui.page}>{tools.context?.isSuiteAdmin?<UserManager key={tools.context.userId} actor={tools.context.userId}/>:<p className={s.error} role="alert">Halaman ini hanya untuk admin aplikasi.</p>}</div></RequireAccount>
 }
 function UserManager({actor}:{actor:string}){
  const[rows,setRows]=useState<SuiteUser[]>([]),[query,setQuery]=useState(''),[offset,setOffset]=useState(0),[attempt,setAttempt]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[selected,setSelected]=useState<SuiteUser|null>(null)

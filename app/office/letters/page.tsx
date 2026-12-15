@@ -5,7 +5,7 @@ import {toolsRequest,ToolsRequestError} from '@/lib/tools/client'
 import type {AccessTag,DocumentTemplate} from '@/lib/documents/types'
 import {DocumentAccess,type DocumentGrant} from './document-access'
 import {TemplateForm} from './template-form'
-import {SuiteFrame} from '@/app/tools/components/suite-frame'
+import {Toolbar,ui} from '@/app/office/ui'
 import styles from './documents.module.css'
 
 const json=(body:unknown,method='PATCH'):RequestInit=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -84,5 +84,5 @@ function Generators({access,reset,lock}:{access:DocumentGrant;reset:()=>void;loc
   </div>
 }
 export default function DocumentsPage(){
-  return <SuiteFrame title="Generator surat" description="Pilih surat, isi data, lalu generate." section="documents"><div className={`${styles.page} ${styles.embedded}`}><DocumentAccess>{(access,reset,lock)=><Generators access={access} reset={reset} lock={lock}/>}</DocumentAccess></div></SuiteFrame>
+  return <><Toolbar title="Generator surat"/><div className={ui.page}><div className={`${styles.page} ${styles.embedded}`}><DocumentAccess>{(access,reset,lock)=><Generators access={access} reset={reset} lock={lock}/>}</DocumentAccess></div></div></>
 }

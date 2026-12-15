@@ -11,19 +11,19 @@ type Item={href:string;label:string;icon:Icon}
 type Section='office'|'documents'|'files'|'deployments'|'monitoring'
 const groups:{title:string;icon:Icon;items:Item[]}[]=[
  {title:'Office Workspace',icon:Briefcase,items:[{href:'/office/tasks',label:'Pekerjaan',icon:ClipboardText},{href:'/office/followups',label:'Tindak lanjut',icon:ChatCircleText},{href:'/office/meetings',label:'Rapat',icon:Notebook},{href:'/office/knowledge',label:'Pengetahuan',icon:BookOpen}]},
- {title:'Dokumen & layanan',icon:Files,items:[{href:'/documents',label:'Generator surat',icon:Files},{href:'/files',label:'Ruang berkas',icon:FolderOpen},{href:'/deployments',label:'Change Tracker',icon:GitBranch},{href:'/monitoring',label:'Health Dashboard',icon:Heartbeat}]},
+ {title:'Dokumen & layanan',icon:Files,items:[{href:'/office/letters',label:'Generator surat',icon:Files},{href:'/office/files',label:'Ruang berkas',icon:FolderOpen},{href:'/office/deployments',label:'Change Tracker',icon:GitBranch},{href:'/office/monitoring',label:'Health Dashboard',icon:Heartbeat}]},
 ]
-function selected(path:string,href:string){return href==='/documents'?path==='/documents'||path.startsWith('/documents/')&&!path.startsWith('/documents/admin'):path===href||path.startsWith(`${href}/`)}
+function selected(path:string,href:string){return href==='/office/letters'?path.startsWith('/office/letters'):path===href||path.startsWith(`${href}/`)}
 
 export function SuiteFrame({title,description,children,section,hasAccount=false,isSuiteAdmin=false,accountControl,workspaceControl}:{title:string;description?:string;children:ReactNode;section?:Section;hasAccount?:boolean;isSuiteAdmin?:boolean;isTemplateAdmin?:boolean;accountControl?:ReactNode;workspaceControl?:ReactNode}){
  const pathname=usePathname(),[menuOpen,setMenuOpen]=useState(false)
  const menuButton=useRef<HTMLButtonElement>(null)
  const management:Item[]=[]
- if(hasAccount)management.push({href:'/tools/workspaces',label:'Ruang kerja',icon:Briefcase})
+ if(hasAccount)management.push({href:'/office/settings/workspaces',label:'Ruang kerja',icon:Briefcase})
  
- if(isSuiteAdmin)management.push({href:'/tools/users',label:'Pengguna',icon:Users})
+ if(isSuiteAdmin)management.push({href:'/office/settings/users',label:'Pengguna',icon:Users})
  const navigation=management.length?[...groups,{title:'Pengelolaan',icon:Gear,items:management}]:groups
- const area=section?{office:'Office Workspace',documents:'Generator surat',files:'Ruang berkas',deployments:'Change Tracker',monitoring:'Health Dashboard'}[section]:pathname.startsWith('/tools/users')||pathname.startsWith('/tools/workspaces')?'Pengelolaan':'Akun Personal Tools'
+ const area=section?{office:'Office Workspace',documents:'Generator surat',files:'Ruang berkas',deployments:'Change Tracker',monitoring:'Health Dashboard'}[section]:pathname.startsWith('/office/settings')?'Pengelolaan':'Akun Personal Tools'
  return <SuiteSurface className={`${shared.page} ${s.root}`}>
   <a className={s.skip} href="#tools-content">Lewati ke konten</a>
   <div className={s.layout} onKeyDown={event=>{if(event.key==='Escape'&&menuOpen){setMenuOpen(false);menuButton.current?.focus()}}}>

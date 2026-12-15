@@ -2,8 +2,9 @@
 import { useMemo, useState } from 'react'
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { ToolsShell } from '@/app/tools/components/tools-shell'
-import { useTools } from '@/lib/tools/client'
+import { RequireAccount, useOffice } from '@/app/office/ui/shell'
+import { Toolbar, ui } from '@/app/office/ui'
+
 import { canEdit, statusLabels, type OfficeRecord } from '@/lib/office/domain'
 import { Communications, Message, today, useOfficeApi } from '../workspace'
 import s from '@/app/tools/tools.module.css'
@@ -40,7 +41,7 @@ export function FollowupRadar() {
 }
 
 function RadarPage() {
-  const tools = useTools()
+  const tools = useOffice()
   const api = useOfficeApi(tools.workspaceId)
   const qc = useQueryClient()
   const rowsKey = useMemo(() => ['followups', tools.workspaceId], [tools.workspaceId])
@@ -80,7 +81,7 @@ function RadarPage() {
   const editable = (row: OfficeRecord) => canEdit(actor, row)
   const taskTitle = (row: OfficeRecord) => (row.task_id && titles.get(row.task_id)) || 'Task terkait'
 
-  return <ToolsShell title="Tindak lanjut" description="Respons yang sedang Anda tunggu dari pihak lain, diurutkan dari yang paling mendesak." section="office" tools={tools}>
+  return <RequireAccount feature="Tindak lanjut"><Toolbar title="Tindak lanjut"/><div className={ui.page}>
     {rows.isPending ? <p role="status">Memuat tindak lanjut…</p> : rows.isError ? <><Message error={rows.error.message} /><button className={s.secondary} onClick={() => void rows.refetch()}>Coba lagi</button></> : <>
       <div className={r.toolbar}>
         <label className={r.search}><span className={r.sr}>Cari tindak lanjut</span><input className={s.input} type="search" placeholder="Cari perihal atau pihak" value={query} onChange={e => setQuery(e.target.value)} /></label>
@@ -120,5 +121,5 @@ function RadarPage() {
         </aside>
       </div>
     </>}
-  </ToolsShell>
+  </div></RequireAccount>
 }

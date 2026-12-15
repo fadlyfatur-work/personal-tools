@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { ToolsShell } from '@/app/tools/components/tools-shell'
-import { useTools } from '@/lib/tools/client'
+import { RequireAccount, useOffice } from '@/app/office/ui/shell'
+import { Toolbar, ui } from '@/app/office/ui'
+
 import type { OfficeRecord } from '@/lib/office/domain'
 import { Message, displayTime, useOfficeApi, type Detail } from '../workspace'
 import { useDebounced } from '../use-debounced'
@@ -16,7 +17,7 @@ const PAGE = 50
 const STATUSES: [Status, string][] = [['published', 'Terbit'], ['draft', 'Draft'], ['archived', 'Arsip']]
 const text = (value: unknown) => String(value ?? '')
 const excerpt = (row: OfficeRecord) => text(row.data.content).replace(/\s+/g, ' ').trim().slice(0, 150)
-const linkHref = (link: Reference) => link.kind === 'template' ? `/documents/${encodeURIComponent(link.code ?? '')}` : link.kind === 'task' ? `/office/tasks?task=${link.id}` : `/office/meetings?meeting=${link.id}`
+const linkHref = (link: Reference) => link.kind === 'template' ? `/office/letters?surat=${encodeURIComponent(link.code ?? '')}` : link.kind === 'task' ? `/office/tasks?task=${link.id}` : `/office/meetings?meeting=${link.id}`
 const linkLabel = (link: Reference) => link.kind === 'template' ? 'Template terkait' : link.kind === 'task' ? 'Task terkait' : 'Rapat terkait'
 
 export function KnowledgeLibrary() {
@@ -25,7 +26,7 @@ export function KnowledgeLibrary() {
 }
 
 function LibraryPage() {
-  const tools = useTools()
+  const tools = useOffice()
   const api = useOfficeApi(tools.workspaceId)
   const ws = tools.workspaceId
   const [q, setQ] = useState('')
@@ -47,7 +48,7 @@ function LibraryPage() {
   if (found.some(name => !seen.includes(name))) setSeen([...new Set([...seen, ...found])].sort())
   const writable = tools.context?.role !== 'viewer'
 
-  return <ToolsShell title="Pengetahuan" description="Prosedur, catatan teknis, dan snippet yang bisa ditemukan lagi oleh tim." section="office" tools={tools}>
+  return <RequireAccount feature="Pengetahuan"><Toolbar title="Pengetahuan"/><div className={ui.page}>
     <div className={k.layout}>
       <aside className={k.side} aria-label="Kategori">
         <h2>Kategori</h2>
@@ -77,7 +78,7 @@ function LibraryPage() {
       </section>
     </div>
     {selected && <Reader key={selected} id={selected} api={api} workspaceId={ws} onClose={() => setSelected(null)} />}
-  </ToolsShell>
+  </div></RequireAccount>
 }
 
 function Reader({ id, api, workspaceId, onClose }: { id: string; api: ReturnType<typeof useOfficeApi>; workspaceId: string; onClose: () => void }) {

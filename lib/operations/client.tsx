@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
-import { toolsRequest, useTools } from '@/lib/tools/client'
+import { toolsRequest } from '@/lib/tools/client'
+import { useOffice } from '@/app/office/ui/shell'
 import type { Inventory } from './types'
 import styles from '@/app/tools/tools.module.css'
 
@@ -11,7 +12,7 @@ export function time(iso: string | null) { return iso ? new Date(iso).toLocaleSt
 export const statusNames: Record<string,string> = { planned: 'Direncanakan', in_progress: 'Berlangsung', succeeded: 'Berhasil', failed: 'Gagal', cancelled: 'Dibatalkan', healthy: 'Sehat', blocked: 'Target diblokir', maintenance: 'Pemeliharaan', paused: 'Dijeda', stale: 'Data kedaluwarsa', unknown: 'Menunggu pemeriksaan', recovering: 'Menunggu ambang pemulihan', open: 'Insiden dibuka', recovery: 'Layanan pulih' }
 
 export function useOperations<T>(endpoint: string, refreshMs = 0) {
-  const tools = useTools(), [data, setData] = useState<T | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(false), [saving, setSaving] = useState(false), [attempt, setAttempt] = useState(0)
+  const tools = useOffice(), [data, setData] = useState<T | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(false), [saving, setSaving] = useState(false), [attempt, setAttempt] = useState(0)
   const identity = tools.context ? `${tools.context.userId}:${tools.workspaceId}` : ''
   const latestIdentity = useRef(identity)
   useEffect(() => { latestIdentity.current = identity }, [identity])

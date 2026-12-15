@@ -1,18 +1,19 @@
 'use client'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
-import { ToolsShell } from '@/app/tools/components/tools-shell'
+import { RequireAccount } from '@/app/office/ui/shell'
+import { Toolbar, ui } from '@/app/office/ui'
 import { Field, InventoryForms, PairFields, statusNames, styles, time, useOperations } from '@/lib/operations/client'
 import type { Check, Dashboard, Inventory, Monitor } from '@/lib/operations/types'
 import m$ from './monitoring.module.css'
 
 export default function MonitoringPage() {
   const ops = useOperations<Dashboard>('/api/monitoring', 60000)
-  return <ToolsShell title="Health Dashboard" description="Hasil pemeriksaan layanan, riwayat insiden, dan cakupan pengamatan." section="monitoring" tools={ops.tools}>
-    <div className={styles.actions}><Link className={styles.secondary} href="/deployments">Buka Change Tracker</Link><button className={styles.secondary} onClick={ops.refresh} disabled={ops.loading}>Muat ulang hasil</button></div>
+  return <RequireAccount feature="Monitoring"><Toolbar title="Monitoring"/><div className={ui.page}>
+    <div className={styles.actions}><Link className={styles.secondary} href="/office/deployments">Buka Change Tracker</Link><button className={styles.secondary} onClick={ops.refresh} disabled={ops.loading}>Muat ulang hasil</button></div>
     {ops.error && <p className={styles.error} role="alert">{ops.error}</p>}{ops.notice && <p className={styles.notice} role="status">{ops.notice}</p>}{ops.loading && <p role="status">Memuat pemeriksaan…</p>}
     {ops.data && <MonitoringWorkspace key={ops.identity} ops={ops} data={ops.data}/>}
-  </ToolsShell>
+  </div></RequireAccount>
 }
 function MonitoringWorkspace({ ops, data }: { ops: ReturnType<typeof useOperations<Dashboard>>; data: Dashboard }) {
   const [edit, setEdit] = useState<Monitor | null>(null), [service, setService] = useState(() => new URLSearchParams(window.location.search).get('service') || ''), [environment, setEnvironment] = useState(() => new URLSearchParams(window.location.search).get('environment') || '')
@@ -27,7 +28,7 @@ function MonitoringWorkspace({ ops, data }: { ops: ReturnType<typeof useOperatio
     {m.history.find(c => c.tls_expires_at) && <p>Sertifikat TLS terakhir: kedaluwarsa {time(m.history.find(c => c.tls_expires_at)?.tls_expires_at || null)} · {m.history.find(c => c.tls_expires_at)?.tls_valid ? 'Valid saat pemeriksaan' : 'Tidak valid saat pemeriksaan'}</p>}
     {ops.writable && <div className={styles.actions}><button className={styles.secondary} disabled={ops.saving} onClick={() => { setEdit(m); window.scrollTo({ top: 0, behavior: 'instant' }) }}>Sunting / jeda / pemeliharaan</button><button className={styles.danger} disabled={ops.saving} onClick={() => { if (window.confirm(`Hapus monitor ${m.name} beserta hasil dan insidennya?`)) void ops.write({ action: 'delete', id: m.id, revision: m.revision }) }}>Hapus monitor</button></div>}
     <details><summary>Hasil pemeriksaan terakhir</summary>{!m.history.length ? <p className={styles.empty}>Menunggu pemeriksaan pertama. Pastikan jadwal worker telah diaktifkan.</p> : <table className={styles.table}><caption>30 slot terbaru dalam rentang data yang dimuat. Slot tanpa hasil tetap belum diketahui.</caption><thead><tr><th>Jadwal</th><th>Diperiksa</th><th>Hasil</th><th>HTTP / respons</th><th>TLS</th></tr></thead><tbody>{m.history.map(c => <tr key={c.id}><td>{time(c.scheduled_at)}</td><td>{time(c.checked_at)}</td><td>{statusNames[c.outcome] || 'Belum ada hasil'}{c.error_code && <><br/>{c.error_code}</>}</td><td>{c.http_status ?? 'Tidak tersedia'} / {c.response_ms === null ? 'Tidak tersedia' : `${c.response_ms} ms`}</td><td>{c.tls_expires_at ? `${c.tls_valid ? 'Valid' : 'Tidak valid'}, ${time(c.tls_expires_at)}` : 'Tidak tersedia'}</td></tr>)}</tbody></table>}</details>
-    <details><summary>Insiden dan penanda deployment</summary>{data.incidents.filter(i => i.monitor_id === m.id).map(i => <p key={i.id}><strong>{i.recovered_at ? 'Pulih' : 'Insiden terbuka'}</strong> · {time(i.opened_at)}{i.recovered_at && ` → ${time(i.recovered_at)}`}{!i.recovered_at && m.maintenance && ' · Insiden dimulai sebelum/selama periode pemeliharaan; periksa riwayat.'}</p>)}<p className={styles.muted}>Penanda deployment pada layanan dan environment yang sama. Kedekatan waktu tidak membuktikan penyebab insiden.</p>{data.deployments.filter(d => d.service_id === m.service_id && d.environment_id === m.environment_id).slice(0,20).map(d => <p key={d.id}><Link href={`/deployments#release-${d.id}`}>{d.version} · {statusNames[d.status]}</Link> · {time(d.deployed_at)}</p>)}</details>
+    <details><summary>Insiden dan penanda deployment</summary>{data.incidents.filter(i => i.monitor_id === m.id).map(i => <p key={i.id}><strong>{i.recovered_at ? 'Pulih' : 'Insiden terbuka'}</strong> · {time(i.opened_at)}{i.recovered_at && ` → ${time(i.recovered_at)}`}{!i.recovered_at && m.maintenance && ' · Insiden dimulai sebelum/selama periode pemeliharaan; periksa riwayat.'}</p>)}<p className={styles.muted}>Penanda deployment pada layanan dan environment yang sama. Kedekatan waktu tidak membuktikan penyebab insiden.</p>{data.deployments.filter(d => d.service_id === m.service_id && d.environment_id === m.environment_id).slice(0,20).map(d => <p key={d.id}><Link href={`/office/deployments#release-${d.id}`}>{d.version} · {statusNames[d.status]}</Link> · {time(d.deployed_at)}</p>)}</details>
     </li>)}</ul>}
     </section>
     <section className={styles.panel}><h2>Notifikasi dalam aplikasi</h2>{!data.notifications.length ? <p className={styles.empty}>Belum ada notifikasi insiden atau pemulihan.</p> : <ul className={styles.list}>{data.notifications.map(n => { const incident = data.incidents.find(i => i.id === n.incident_id), monitor = data.monitors.find(m => m.id === incident?.monitor_id); return <li key={n.id}><strong>{statusNames[n.kind]} · {monitor?.name || 'Layanan pada workspace ini'}</strong><p className={styles.muted}>{time(n.created_at)}</p>{n.read_at ? <span className={styles.muted}>Sudah dibaca</span> : <button className={styles.secondary} disabled={ops.saving} onClick={() => void ops.write({ action: 'read', id: n.id })}>Tandai dibaca</button>}</li> })}</ul>}</section>

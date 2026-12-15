@@ -8,6 +8,15 @@ const nextConfig: NextConfig = {
     return [
       { source: '/kamus-data', destination: '/kamus-data-fitur', permanent: false },
       { source: '/kamus-data/:path*', destination: '/kamus-data-fitur/:path*', permanent: false },
+      { source: '/files', destination: '/office/files', permanent: true },
+      { source: '/files/:path*', destination: '/office/files', permanent: true },
+      { source: '/documents', destination: '/office/letters', permanent: true },
+      { source: '/document', destination: '/office/letters', permanent: true },
+      { source: '/documents/:code', destination: '/office/letters?surat=:code', permanent: true },
+      { source: '/monitoring', destination: '/office/monitoring', permanent: true },
+      { source: '/deployments', destination: '/office/deployments', permanent: true },
+      { source: '/tools/users', destination: '/office/settings/users', permanent: true },
+      { source: '/tools/workspaces', destination: '/office/settings/workspaces', permanent: true },
     ]
   },
   async headers() {

@@ -2,8 +2,8 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {ArrowLeft,FileArrowUp,FolderOpen,GearSix,LinkSimple,LockSimple,MagnifyingGlass,Plus,X} from '@phosphor-icons/react'
 import {toolsRequest,ToolsRequestError} from '@/lib/tools/client'
-import {SuiteFrame} from '@/app/tools/components/suite-frame'
-import docs from '../documents/documents.module.css'
+import {Toolbar,ui} from '@/app/office/ui'
+import docs from '../letters/documents.module.css'
 import styles from './files.module.css'
 
 type Room={id:string;name:string;description:string;active:boolean;revision:number;pin_configured:boolean;unlocked:boolean}
@@ -183,5 +183,5 @@ function Rooms(){
   </div>
 }
 export default function FilesPage(){
-  return <SuiteFrame title="Ruang berkas" description="Pilih ruang, masukkan PIN, lalu unduh berkas." section="files"><div className={`${docs.page} ${docs.embedded}`}><Rooms/></div></SuiteFrame>
+  return <><Toolbar title="Ruang berkas"/><div className={ui.page}><div className={`${docs.page} ${docs.embedded}`}><Rooms/></div></div></>
 }

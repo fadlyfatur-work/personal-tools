@@ -1,18 +1,19 @@
 'use client'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
-import { ToolsShell } from '@/app/tools/components/tools-shell'
+import { RequireAccount } from '@/app/office/ui/shell'
+import { Toolbar, ui } from '@/app/office/ui'
 import { Field, InventoryForms, PairFields, localTime, statusNames, styles, time, useOperations } from '@/lib/operations/client'
 import type { Deployment, Inventory } from '@/lib/operations/types'
 
 export default function DeploymentsPage() {
   const [cursor, setCursor] = useState('')
   const ops = useOperations<Inventory>('/api/deployments' + cursor)
-  return <ToolsShell title="Deployment & Change Tracker" description="Catat perubahan layanan, bukti hasil, dan riwayat rollback." section="deployments" tools={ops.tools}>
-    <div className={styles.actions}><Link className={styles.secondary} href="/monitoring">Buka Health Dashboard</Link><button className={styles.secondary} onClick={ops.refresh} disabled={ops.loading}>Muat ulang</button></div>
+  return <RequireAccount feature="Change Tracker"><Toolbar title="Change Tracker"/><div className={ui.page}>
+    <div className={styles.actions}><Link className={styles.secondary} href="/office/monitoring">Buka Health Dashboard</Link><button className={styles.secondary} onClick={ops.refresh} disabled={ops.loading}>Muat ulang</button></div>
     {ops.error && <p className={styles.error} role="alert">{ops.error}</p>}{ops.notice && <p className={styles.notice} role="status">{ops.notice}</p>}{ops.loading && <p role="status">Memuat riwayat…</p>}
     {ops.data && <><DeploymentWorkspace key={ops.identity} ops={ops} data={ops.data}/><div className={styles.actions}>{cursor && <button className={styles.secondary} disabled={ops.loading} onClick={() => setCursor('')}>Kembali ke catatan terbaru</button>}{ops.data.nextCursor && <button className={styles.secondary} disabled={ops.loading} onClick={() => setCursor(ops.data!.nextCursor!)}>Lihat catatan lebih lama</button>}</div></>}
-  </ToolsShell>
+  </div></RequireAccount>
 }
 function DeploymentWorkspace({ ops, data }: { ops: ReturnType<typeof useOperations<Inventory>>; data: Inventory }) {
   const [edit, setEdit] = useState<Deployment | null>(null), [service, setService] = useState(''), [environment, setEnvironment] = useState(''), [status, setStatus] = useState(''), [query, setQuery] = useState(''), [from, setFrom] = useState(''), [to, setTo] = useState('')
@@ -27,7 +28,7 @@ function DeploymentWorkspace({ ops, data }: { ops: ReturnType<typeof useOperatio
       <p className={styles.muted}>Menampilkan paling banyak 200 catatan per halaman dan 300 rollback terkait. Filter berlaku pada halaman yang dimuat. Gunakan tombol catatan lebih lama untuk menelusuri riwayat.</p>
       {!rows.length ? <p className={styles.empty}>{data.deployments.length ? 'Tidak ada catatan yang sesuai filter.' : 'Belum ada deployment. Catat release pertama setelah layanan dan environment tersedia.'}</p> : <ol className={styles.list}>{rows.map(d => <li key={d.id} id={`release-${d.id}`}><div className={styles.row}><h3>{d.version} · {label(d)}</h3><strong>{statusNames[d.status]}</strong></div><p className={styles.muted}>{time(d.deployed_at)} · PIC {d.performer}</p><p style={{whiteSpace:'pre-wrap'}}>{d.changelog || 'Tidak ada rincian perubahan.'}</p>
       <details><summary>Konfigurasi, bukti, dan rencana rollback</summary><p style={{whiteSpace:'pre-wrap'}}>Konfigurasi: {d.configuration_notes || 'Tidak dicatat.'}</p><p style={{whiteSpace:'pre-wrap'}}>Rencana rollback: {d.rollback_plan || 'Belum dicatat.'}</p>{d.evidence_url && <a className={styles.secondary} href={d.evidence_url} target="_blank" rel="noreferrer">Buka bukti</a>}</details>
-      <div className={styles.actions}>{ops.writable && <button className={styles.secondary} onClick={() => { setEdit(d); window.scrollTo({ top: 0, behavior: 'instant' }) }}>Sunting catatan</button>}<Link className={styles.secondary} href={`/monitoring?service=${d.service_id}&environment=${d.environment_id}`}>Lihat monitoring pasangan ini</Link></div>
+      <div className={styles.actions}>{ops.writable && <button className={styles.secondary} onClick={() => { setEdit(d); window.scrollTo({ top: 0, behavior: 'instant' }) }}>Sunting catatan</button>}<Link className={styles.secondary} href={`/office/monitoring?service=${d.service_id}&environment=${d.environment_id}`}>Lihat monitoring pasangan ini</Link></div>
       <details><summary>Riwayat rollback ({data.rollbacks.filter(r => r.deployment_id === d.id).length})</summary>{data.rollbacks.filter(r => r.deployment_id === d.id).map(r => <div key={r.id}><p><strong>Target {r.target_version} · {statusNames[r.status]}</strong><br/>{time(r.performed_at)} · {r.performer}</p><p style={{whiteSpace:'pre-wrap'}}>{r.result}</p></div>)}{ops.writable && <RollbackForm deployment={d.id} save={ops.write} saving={ops.saving}/>}</details>
       </li>)}</ol>}
     </section>
