@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!await hasApprovalSession(request)) return Response.json({ error: 'Masukkan PIN admin.' }, { status: 401 })
   if (!isSameOrigin(request)) return Response.json({ error: 'Permintaan tidak valid.' }, { status: 403 })
-  const limit = rateLimit(`ahsp-archive:${clientKey(request)}`, 30, 60 * 1000)
+  const limit = await rateLimit(`ahsp-archive:${clientKey(request)}`, 30, 60 * 1000)
   if (!limit.ok) return Response.json({ error: 'Terlalu banyak permintaan. Coba lagi sebentar.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } })
   let parsed
   try {

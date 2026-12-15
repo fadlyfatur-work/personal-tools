@@ -8,7 +8,7 @@ export const maxDuration = 150
 const inputSchema = z.object({ profileId: z.uuid().optional(), draft: aiProfileSchema.optional(), apiKey: z.string().max(4096).optional(), stage: z.enum(['ocr', 'structure']), text: z.string().max(AI_LIMITS.text).optional(), image: z.string().max(AI_LIMITS.bytes).optional(), mime: z.enum(['image/jpeg', 'image/png', 'image/webp']).optional(), page: z.number().int().positive().optional(), pages: z.array(z.number().int().positive()).min(1).max(AI_LIMITS.pages) })
 let active = 0
 export async function POST(request: Request) {
-  const denied = checkAiAccess(request); if (denied) return denied
+  const denied = await checkAiAccess(request); if (denied) return denied
   if (active >= 2) return Response.json({ error: 'Dua proses AI sedang berjalan. Tunggu sebelum mencoba lagi.' }, { status: 429 })
   active++
   try {

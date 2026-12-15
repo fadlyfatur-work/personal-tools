@@ -3,7 +3,6 @@
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { loginCallbackMessage } from '@/lib/fintrackUx'
-import Link from 'next/link'
 import { GoogleLogo } from '@phosphor-icons/react'
 import { AuthCover } from '../components/auth-cover'
 import { getSupabaseBrowser } from '@/lib/supabaseBrowser'
@@ -87,7 +86,7 @@ function LoginContent() {
           {googleLoading ? 'Membuka Google...' : 'Lanjutkan dengan Google'}
         </button>
         <p className="ft-muted">Lupa atau belum punya PIN? Masuk dengan Google, lalu buat PIN di Pengaturan.</p>
-        <p className="ft-muted">Belum punya akun? <Link href="/fintrack/register">Daftar dengan email dan PIN</Link></p>
+        <p className="ft-muted">Belum punya akun? Masuk dengan Google untuk membuat akun.</p>
       </div>
     </main>
   )

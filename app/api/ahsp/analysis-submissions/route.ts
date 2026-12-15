@@ -5,7 +5,7 @@ import { isSameOrigin, submissionSchema } from '@/lib/ahspApproval'
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
-  const limit = rateLimit(`ahsp-submission:${clientKey(request)}`, 5, 60 * 60 * 1000)
+  const limit = await rateLimit(`ahsp-submission:${clientKey(request)}`, 5, 60 * 60 * 1000)
   if (!limit.ok) return Response.json({ error: 'Batas pengajuan tercapai. Coba lagi nanti.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } })
   if (!isSameOrigin(request)) return Response.json({ error: 'Permintaan tidak valid.' }, { status: 403 })
   if (Number(request.headers.get('content-length')) > 200000) return Response.json({ error: 'Permintaan terlalu besar.' }, { status: 413 })

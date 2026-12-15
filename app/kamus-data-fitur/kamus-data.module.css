@@ -16,8 +16,6 @@
 .item p { margin: 4px 0 10px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--accent); border: 1px solid var(--line); border-radius: 3px; }
 .open { color: var(--accent); transition: transform 180ms cubic-bezier(.16, 1, .3, 1); }
-div.disabled { opacity: .6; }
-.disabled:hover { background: none; }
 .item:hover .open { transform: translate(2px, -2px); }
 .logout { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--muted); font: inherit; background: none; border: 0; cursor: pointer; }
 .logout:hover { color: var(--accent); }

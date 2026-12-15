@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { cookies } from 'next/headers'
 import { getToolsAuth } from '@/lib/tools/auth'
-import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { ToolsError, toolsJson, toolsRoute,readToolsJson } from '@/lib/tools/server'
 import { safeToolsReturn } from '@/lib/tools/policy'
 import { sharedRateLimit, trustedSource } from '@/lib/tools/limits'
@@ -42,11 +41,12 @@ export function POST(request: Request, context: { params: Promise<{ action: stri
     if (!parsed.success) throw new ToolsError(400,'Isi email yang valid dan kata sandi minimal 8 karakter.')
     const {email,password,name,next}=parsed.data
     if(action==='register') {
-      const {data,error}=await supabaseAdmin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{name:name||email.split('@')[0]}})
-      if(error||!data.user) throw new ToolsError(400,'Pendaftaran belum dapat diproses. Periksa isian atau masuk jika sudah memiliki akun.')
-      const {error:sessionError}=await auth.auth.signInWithPassword({email,password})
-      if(sessionError) throw new ToolsError(503,'Akun sudah dibuat, tetapi sesi belum dapat dibuka. Coba masuk dengan email dan kata sandi Anda.','SIGN_IN_REQUIRED')
-      return toolsJson({authenticated:true,next:safeToolsReturn(next)})
+      // Email must be proven before the account counts: an unverified address could be
+      // claimed in advance and later get linked to the owner's Google login.
+      const {data,error}=await auth.auth.signUp({email,password,options:{data:{name:name||email.split('@')[0]},emailRedirectTo:`${new URL(request.url).origin}/tools/auth/callback?next=${encodeURIComponent(safeToolsReturn(next))}`}})
+      if(error) throw new ToolsError(400,'Pendaftaran belum dapat diproses. Periksa isian atau masuk jika sudah memiliki akun.')
+      if(data.session) return toolsJson({authenticated:true,next:safeToolsReturn(next)})
+      return toolsJson({message:'Cek email Anda, lalu buka tautan konfirmasi untuk mengaktifkan akun.'})
     }
     const {error}=await auth.auth.signInWithPassword({email,password})
     if(error) throw new ToolsError(401,'Email atau kata sandi tidak sesuai.','LOGIN_FAILED')

@@ -6,7 +6,7 @@ import { clientKey, rateLimit } from '@/lib/rateLimit'
 const MAX_CONTENT_LENGTH = 100_000
 
 export async function POST(req: NextRequest) {
-  const limit = rateLimit(`paste:${clientKey(req)}`, 10, 60_000)
+  const limit = await rateLimit(`paste:${clientKey(req)}`, 10, 60_000)
   if (!limit.ok) {
     return NextResponse.json(
       { error: 'Terlalu banyak permintaan. Coba lagi sebentar.' },

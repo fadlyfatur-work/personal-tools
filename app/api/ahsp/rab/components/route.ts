@@ -8,7 +8,7 @@ import { readAhspNativeComponents } from '@/lib/ahspNativeComponents'
 export const dynamic = 'force-dynamic'
 const schema = z.object({ ids: z.array(z.uuid()).min(1).max(100) }).strict()
 export async function POST(request: Request) {
-  const limit = rateLimit(`ahsp-rab-components:${clientKey(request)}`, 60, 60000)
+  const limit = await rateLimit(`ahsp-rab-components:${clientKey(request)}`, 60, 60000)
   if (!limit.ok) return Response.json({ error: 'Terlalu banyak permintaan. Coba lagi sebentar.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } })
   if (Number(request.headers.get('content-length')) > 10000) return Response.json({ error: 'Permintaan terlalu besar.' }, { status: 413 })
   let input

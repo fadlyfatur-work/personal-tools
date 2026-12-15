@@ -7,7 +7,7 @@ const migrationError = 'Profil AI belum dapat diakses. Pastikan migrasi 20261025
 const fields = 'id,name,config,is_default,updated_at'
 const dto = (row: { id: string; name: string; config: unknown; is_default: boolean }) => ({ ...(row.config as AiConfig), id: row.id, name: row.name, isDefault: row.is_default, hasKey: true })
 export async function GET(request: Request) {
-  const denied = checkAiAccess(request); if (denied) return denied
+  const denied = await checkAiAccess(request); if (denied) return denied
   try {
     const { data, error } = await getSupabaseAdmin().from('ahsp_ai_profiles').select(fields).order('updated_at', { ascending: false }).limit(20)
     if (error) return Response.json({ error: migrationError }, { status: 503 })
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   } catch { return Response.json({ error: migrationError }, { status: 503 }) }
 }
 export async function POST(request: Request) {
-  const denied = checkAiAccess(request); if (denied) return denied
+  const denied = await checkAiAccess(request); if (denied) return denied
   try {
     const schema = z.object({ id: z.uuid().optional(), config: aiProfileSchema, apiKey: z.string().max(4096).optional() })
     const input = schema.parse(await readAiJson(request, 150000))
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   } catch (error) { return Response.json({ error: error instanceof z.ZodError ? 'Periksa nama, URL, model, dan format JSON profil.' : error instanceof Error ? error.message : 'Profil gagal disimpan.' }, { status: 400 }) }
 }
 export async function DELETE(request: Request) {
-  const denied = checkAiAccess(request); if (denied) return denied
+  const denied = await checkAiAccess(request); if (denied) return denied
   const input = z.object({ id: z.uuid() }).safeParse(await readAiJson(request, 1000).catch(() => null))
   if (!input.success) return Response.json({ error: 'Identitas profil tidak valid.' }, { status: 400 })
   try {

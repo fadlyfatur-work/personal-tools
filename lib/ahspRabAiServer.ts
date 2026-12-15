@@ -5,8 +5,8 @@ import { BlockList, isIP } from 'node:net'
 import { AI_LIMITS, parseAiItems, readAiPath, redactAi, renderAiTemplate, type AiConfig, type AiJson, type AiTrace } from './ahspRabAi'
 import { clientKey, rateLimit } from './rateLimit'
 
-export function checkAiAccess(request: Request, env: Record<string, string | undefined> = process.env): Response | null {
-  const limit = rateLimit(`ahsp-ai-access:${clientKey(request)}`, 60, 60000)
+export async function checkAiAccess(request: Request, env: Record<string, string | undefined> = process.env): Promise<Response | null> {
+  const limit = await rateLimit(`ahsp-ai-access:${clientKey(request)}`, 60, 60000)
   if (!limit.ok) return Response.json({ error: 'Terlalu banyak permintaan AI. Coba lagi sebentar.' }, { status: 429 })
   if (!env.AHSP_AI_ADMIN_TOKEN || env.AHSP_AI_ADMIN_TOKEN.length < 32 || !env.AHSP_AI_ENCRYPTION_KEY) return Response.json({ error: 'Pengelola perlu mengatur AHSP_AI_ADMIN_TOKEN (minimal 32 karakter) dan AHSP_AI_ENCRYPTION_KEY (32 byte base64) di server.' }, { status: 503 })
   const supplied = request.headers.get('x-ahsp-ai-access') || ''

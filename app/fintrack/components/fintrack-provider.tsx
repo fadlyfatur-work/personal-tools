@@ -104,7 +104,7 @@ function FintrackState({ children }: { children: React.ReactNode }) {
     const meta = document.querySelector('meta[name="theme-color"]')
     meta?.setAttribute('content', coverColors[palette][theme])
   }, [palette, theme, pathname])
-  const shouldBootstrap = !pathname.includes('/login') && !pathname.includes('/register') && !pathname.includes('/reset-pin')
+  const shouldBootstrap = !pathname.includes('/login')
   const query = useQuery({
     queryKey: fintrackKeys.bootstrap,
     queryFn: fetchFintrackBootstrap,

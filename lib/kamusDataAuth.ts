@@ -42,7 +42,7 @@ export async function isKamusTokenValid(token: string | undefined) {
 }
 
 export function kamusCookie(token: string, maxAge: number) {
-  return `${KAMUS_COOKIE}=${encodeURIComponent(token)}; Path=/kamus-data; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`
+  return `${KAMUS_COOKIE}=${encodeURIComponent(token)}; Path=/kamus-data-fitur; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`
 }
 
 export function readKamusCookie(request: Request) {

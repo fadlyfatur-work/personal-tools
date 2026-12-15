@@ -12,7 +12,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) return Response.json({ error: 'Permintaan tidak valid.' }, { status: 403 })
   if (Number(request.headers.get('content-length')) > 2000) return Response.json({ error: 'Permintaan tidak valid.' }, { status: 413 })
-  const limit = rateLimit(`ahsp-approval-pin:${clientKey(request)}`, 5, 15 * 60 * 1000)
+  const limit = await rateLimit(`ahsp-approval-pin:${clientKey(request)}`, 5, 15 * 60 * 1000)
   if (!limit.ok) return Response.json({ error: 'Terlalu banyak percobaan. Coba lagi nanti.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } })
   let pin = ''
   try { const text = await request.text(); if (text.length > 2000) return Response.json({ error: 'Permintaan tidak valid.' }, { status: 413 }); const body = JSON.parse(text); pin = typeof body.pin === 'string' ? body.pin : '' } catch { /* invalid JSON */ }

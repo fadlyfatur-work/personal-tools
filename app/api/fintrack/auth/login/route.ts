@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { createPinSession } from '@/lib/fintrackSession'
 import { getSupabaseServer } from '@/lib/supabaseServer'
+import { clearPinAttempts, takePinAttempt } from '@/lib/fintrackPin'
+import { clientKey, rateLimit } from '@/lib/rateLimit'
 
 const schema = z.object({
   email: z.email('Email tidak valid').transform((value) => value.trim().toLowerCase()),
@@ -13,6 +15,8 @@ const schema = z.object({
 const DUMMY_PIN_HASH = '$2b$10$rmyCchHo31teNRXeVwu1AebzZ/M6ELSLKgJxFYi8vN/9hh5yqUjSK'
 
 export async function POST(req: NextRequest) {
+  const limit = await rateLimit(`fintrack-pin-login:${clientKey(req)}`, 30, 15 * 60 * 1000)
+  if (!limit.ok) return NextResponse.json({ error: 'Terlalu banyak percobaan. Coba kembali beberapa menit lagi.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } })
   const parsed = schema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   if (!process.env.FINTRACK_SESSION_SECRET || process.env.FINTRACK_SESSION_SECRET.length < 32) {
@@ -21,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   const { data: user } = await supabaseAdmin
     .from('fintrack_users')
-    .select('id, email, name, pin_hash, pin_version, pin_locked_until')
+    .select('id, email, name, pin_hash, pin_version')
     .eq('email', parsed.data.email)
     .maybeSingle()
 
@@ -30,31 +34,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Email atau PIN tidak sesuai.' }, { status: 401 })
   }
 
-  const lockedUntil = user.pin_locked_until ? new Date(user.pin_locked_until) : null
-  if (lockedUntil && lockedUntil.getTime() > Date.now()) {
-    const retryAfter = Math.max(1, Math.ceil((lockedUntil.getTime() - Date.now()) / 1000))
-    return NextResponse.json(
-      { error: 'Terlalu banyak percobaan. Coba kembali beberapa menit lagi.' },
-      { status: 429, headers: { 'Retry-After': String(retryAfter) } },
-    )
-  }
-
-  const valid = await bcrypt.compare(parsed.data.pin, user.pin_hash)
-  if (!valid) {
-    const { error: rateLimitError } = await supabaseAdmin.rpc('fintrack_record_pin_failure', { p_user_id: user.id })
-    if (rateLimitError) {
-      console.error(rateLimitError)
-      return NextResponse.json({ error: 'Login PIN belum siap. Jalankan migration PIN terlebih dahulu.' }, { status: 503 })
-    }
+  const blocked = await takePinAttempt(user.id)
+  if (blocked) return blocked
+  if (!(await bcrypt.compare(parsed.data.pin, user.pin_hash))) {
     return NextResponse.json({ error: 'Email atau PIN tidak sesuai.' }, { status: 401 })
   }
 
-  await supabaseAdmin.from('fintrack_users').update({
-    pin_failed_attempts: 0,
-    pin_locked_until: null,
-    pin_last_login_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  }).eq('id', user.id)
+  await clearPinAttempts(user.id, { pin_last_login_at: new Date().toISOString() })
 
   try {
     const supabase = await getSupabaseServer()

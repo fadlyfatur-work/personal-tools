@@ -19,7 +19,7 @@ const features = [
   { href: '/office', title: 'Office Tools', desc: 'Pekerjaan, dokumen, catatan perubahan, dan monitoring dalam satu tempat.', icon: <Briefcase size={32} aria-hidden="true" /> },
   { href: '/aplikasi-pos', title: 'Aplikasi POS', desc: 'Coba kasir, stok, dan laporan. Data tersimpan di browser, struk tersedia dalam PDF.', icon: <ShoppingCart size={32} aria-hidden="true" /> },
   { href: '/ahsp', title: 'Katalog AHSP', desc: 'Telusuri pekerjaan, komponen analisis, kalkulator, dan status rekonsiliasi.', icon: <Calculator size={32} aria-hidden="true" /> },
-  { href: '/kamus-data', title: 'Kamus Data', desc: 'Lihat tabel, kolom, dan keterangan kamus data SIPASTI dan SIPASTI PEMDA.', icon: <Database size={32} aria-hidden="true" /> },
+  { href: '/kamus-data-fitur', title: 'Kamus Data & Fitur', desc: 'Lihat kamus data SIPASTI dan SIPASTI PEMDA, serta peta fitur SIPASTI 3.1.', icon: <Database size={32} aria-hidden="true" /> },
   { href: '/fintrack', title: 'Fintrack', desc: 'Kelola dompet & transaksi. Login PIN 6 digit.', icon: <Wallet size={32} aria-hidden="true" /> },
   { href: '/paste', title: 'Paste Text', desc: 'Bagikan teks dengan kode singkat.', icon: <ClipboardText size={32} aria-hidden="true" /> },
   { href: '/nominatif', title: 'Nominatif Perjalanan Dinas', desc: 'Hitung rincian biaya sesuai aturan dan ekspor Excel.', icon: <FileText size={32} aria-hidden="true" /> },

@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) return Response.json({ error: 'Permintaan tidak valid.' }, { status: 403 })
   if (!isKamusConfigured()) return Response.json({ error: 'Akses kamus data belum dikonfigurasi di server.' }, { status: 503 })
-  const limit = rateLimit(`kamus-data-pin:${clientKey(request)}`, 5, 15 * 60 * 1000)
+  const limit = await rateLimit(`kamus-data-pin:${clientKey(request)}`, 5, 15 * 60 * 1000)
   if (!limit.ok) return Response.json({ error: 'Terlalu banyak percobaan. Coba lagi nanti.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } })
   let pin = ''
   try {

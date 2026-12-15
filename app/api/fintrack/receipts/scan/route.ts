@@ -4,15 +4,12 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { getOwnedPlanId, requireFintrackIdentity } from '@/lib/fintrackUser'
 import { parseReceiptDraft, receiptRequestBody } from '@/lib/fintrackReceiptAi'
 import { jakartaDate } from '@/lib/fintrackPresentation'
+import { rateLimit } from '@/lib/rateLimit'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const schema = z.object({ image: z.string().min(100).max(4_000_000).regex(/^[A-Za-z0-9+/=]+$/) })
-const SCAN_LIMIT = 10
-const SCAN_WINDOW_MS = 10 * 60 * 1000
-// Per server instance; enough to stop accidental bursts against the free quota.
-const recentScans = new Map<string, number[]>()
 
 export async function POST(req: NextRequest) {
   const auth = await requireFintrackIdentity()
@@ -23,10 +20,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'Foto terlalu besar atau tidak valid.' }, { status: 400 })
 
   const userId = auth.identity.id
-  const now = Date.now()
-  const scans = (recentScans.get(userId) || []).filter(time => now - time < SCAN_WINDOW_MS)
-  if (scans.length >= SCAN_LIMIT) return NextResponse.json({ error: 'Terlalu banyak pindaian. Coba lagi beberapa menit.' }, { status: 429 })
-  recentScans.set(userId, [...scans, now])
+  const limit = await rateLimit(`fintrack-receipt-scan:${userId}`, 10, 10 * 60 * 1000)
+  if (!limit.ok) return NextResponse.json({ error: 'Terlalu banyak pindaian. Coba lagi beberapa menit.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } })
 
   const planId = await getOwnedPlanId(userId)
   const { data: categories } = planId

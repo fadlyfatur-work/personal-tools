@@ -21,7 +21,7 @@ async function loadCatalog(revision: string) {
   throw new Error('Catalog limit')
 }
 export async function GET(request: Request) {
-  const limit = rateLimit(`ahsp-rab:${clientKey(request)}`, 30, 60000)
+  const limit = await rateLimit(`ahsp-rab:${clientKey(request)}`, 30, 60000)
   if (!limit.ok) return Response.json({ error: 'Terlalu banyak permintaan. Coba lagi sebentar.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } })
   try {
     const { data: state, error: stateError } = await getSupabaseAdmin().from('ahsp_catalog_state').select('revision').eq('id', 1).single()

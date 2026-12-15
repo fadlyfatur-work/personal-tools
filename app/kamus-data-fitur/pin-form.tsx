@@ -13,7 +13,7 @@ export function PinForm({ titles }: { titles: string[] }) {
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('')
     try {
-      const response = await fetch('/kamus-data/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) })
+      const response = await fetch('/kamus-data-fitur/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) })
       const body = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(body.error || 'Akses belum dapat dibuka. Coba lagi.')
       setPin(''); router.refresh()
@@ -23,7 +23,7 @@ export function PinForm({ titles }: { titles: string[] }) {
   return <section className={styles.lock} aria-labelledby="kamus-login-title">
     <form className={styles.lockForm} onSubmit={submit} noValidate={false}>
       <h2 id="kamus-login-title">Masukkan PIN</h2>
-      <p>Gunakan PIN kamus data, 6 sampai 12 angka.</p>
+      <p>Gunakan PIN akses, 6 sampai 12 angka.</p>
       <label htmlFor="kamus-pin" className={styles.srOnly}>PIN</label>
       <div className={styles.pinRow}>
         <div className={styles.pinField} data-invalid={error ? 'true' : undefined}>
@@ -32,7 +32,7 @@ export function PinForm({ titles }: { titles: string[] }) {
             required aria-invalid={error ? true : undefined} aria-describedby={error ? 'kamus-pin-error' : undefined} />
           <span className={styles.pinTicks} aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} data-on={index < filled ? 'true' : undefined} />)}</span>
         </div>
-        <button type="submit" className={styles.primaryButton} disabled={busy || pin.length < 6}>{busy ? 'Memeriksa…' : 'Buka kamus'}</button>
+        <button type="submit" className={styles.primaryButton} disabled={busy || pin.length < 6}>{busy ? 'Memeriksa…' : 'Buka dokumen'}</button>
       </div>
       <p id="kamus-pin-error" role="alert" className={styles.error}>{error}</p>
     </form>
@@ -46,7 +46,7 @@ export function PinForm({ titles }: { titles: string[] }) {
 
 export function LogoutButton() {
   const router = useRouter()
-  return <button type="button" className={styles.logout} onClick={async () => { await fetch('/kamus-data/session', { method: 'DELETE' }); router.refresh() }}>
+  return <button type="button" className={styles.logout} onClick={async () => { await fetch('/kamus-data-fitur/session', { method: 'DELETE' }); router.refresh() }}>
     <SignOut size={16} aria-hidden="true" />Keluar
   </button>
 }

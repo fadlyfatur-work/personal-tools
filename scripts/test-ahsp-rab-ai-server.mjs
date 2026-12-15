@@ -17,9 +17,9 @@ assert.ok(!sealed.includes(secret));assert.equal(server.openAiKey(sealed,encrypt
 assert.throws(()=>server.openAiKey(sealed.slice(0,-4)+'abcd',encryption))
 assert.throws(()=>server.sealAiKey(secret,'short'),/enkripsi/)
 const env={AHSP_AI_ADMIN_TOKEN:access,AHSP_AI_ENCRYPTION_KEY:encryption}
-assert.equal(server.checkAiAccess(new Request('https://example.com'),env).status,401)
-assert.equal(server.checkAiAccess(new Request('https://example.com',{headers:{'x-ahsp-ai-access':access}}),env),null)
-assert.equal(server.checkAiAccess(new Request('https://example.com'),{}).status,503)
+assert.equal((await server.checkAiAccess(new Request('https://example.com'),env)).status,401)
+assert.equal((await server.checkAiAccess(new Request('https://example.com',{headers:{'x-ahsp-ai-access':access}}),env)),null)
+assert.equal((await server.checkAiAccess(new Request('https://example.com'),{})).status,503)
 for(const address of ['127.0.0.1','10.1.2.3','169.254.169.254','192.168.1.1','100.64.0.1','0.0.0.0','::1','fc00::1','fe80::1','::ffff:127.0.0.1','2001:db8::1'])assert.equal(server.isPublicAiAddress(address),false,address)
 for(const address of ['8.8.8.8','1.1.1.1','2606:4700:4700::1111'])assert.equal(server.isPublicAiAddress(address),true,address)
 for(const url of ['http://api.example.com','https://localhost/api','https://user:pass@example.com','https://example.com:444/api','https://127.0.0.1/api'])assert.throws(()=>server.validateAiUrl(url))

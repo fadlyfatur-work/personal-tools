@@ -52,3 +52,9 @@ CLAUDE.md
 .playwright-cli/
 
 .impeccable/
+
+# Private data and scratch output: never commit (kamus data lives in the Supabase bucket kamus-data-private)
+/kamus-data-files/
+/outputs/
+/output/
+/tmp/

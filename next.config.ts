@@ -3,7 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/ahsp/rab/ai/pdf-assets/*': ['node_modules/pdfjs-dist/cmaps/**/*', 'node_modules/pdfjs-dist/standard_fonts/**/*', 'node_modules/pdfjs-dist/wasm/**/*'],
-    '/kamus-data/files/[...path]': ['kamus-data-files/**/*'],
+  },
+  async redirects() {
+    return [
+      { source: '/kamus-data', destination: '/kamus-data-fitur', permanent: false },
+      { source: '/kamus-data/:path*', destination: '/kamus-data-fitur/:path*', permanent: false },
+    ]
   },
   async headers() {
     return [
