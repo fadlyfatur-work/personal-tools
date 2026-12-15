@@ -28,7 +28,9 @@ export function useTools() {
     return () => controller.abort()
   }, [workspaceId, attempt])
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible') reload() }
+    // Re-check the session when the tab returns, at most every 5 minutes.
+    let checkedAt = Date.now()
+    const refresh = () => { if (document.visibilityState === 'visible' && Date.now() - checkedAt > 300000) { checkedAt = Date.now(); reload() } }
     document.addEventListener('visibilitychange', refresh)
     return () => document.removeEventListener('visibilitychange', refresh)
   }, [reload])

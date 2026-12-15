@@ -1,0 +1,13 @@
+.summary{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;background:var(--suite-inset);color:var(--suite-muted);font-size:13px;font-weight:600}
+.badge[data-state=healthy]{background:var(--suite-success-bg);color:var(--suite-success)}
+.badge[data-state=failed],.badge[data-state=blocked]{background:var(--suite-danger-bg);color:var(--suite-danger)}
+.badge[data-state=recovering],.badge[data-state=stale],.badge[data-state=maintenance]{background:var(--suite-warning-bg);color:var(--suite-warning)}
+.strip{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0}
+.bars{display:flex;gap:2px;margin:0;padding:0;list-style:none}
+.bars li{width:6px;height:28px;border-radius:2px;background:var(--suite-line)}
+.bars li[data-state=healthy]{background:var(--suite-success)}
+.bars li[data-state=failed],.bars li[data-state=blocked]{background:var(--suite-danger)}
+.bars li[data-state=maintenance],.bars li[data-state=paused]{background:var(--suite-warning)}
+.spark{color:var(--suite-accent);flex:none}
+.avg{color:var(--suite-muted);font-size:13px;font-variant-numeric:tabular-nums}

@@ -36,3 +36,25 @@
 .page :global(.quill-compact .ql-editor.ql-blank::before){font-style:normal}
 .page :global(.quill-compact:focus-within .ql-toolbar.ql-snow),.page :global(.quill-compact:focus-within .ql-container.ql-snow){border-color:var(--accent)}
 .page :global(.quill-compact:focus-within .ql-container.ql-snow){outline:2px solid var(--accent);outline-offset:2px}
+.preview{max-height:80vh;overflow:auto;background:var(--suite-inset);border:1px solid var(--line);border-radius:10px;padding:12px}.preview :global(.docx-wrapper){background:transparent;padding:0}.preview :global(.docx-wrapper>section.docx){box-shadow:0 1px 4px rgba(0,0,0,.12);margin:0 auto 16px;max-width:100%}
+/* Generator surat: compact single-page flow */
+.generator{display:grid;gap:14px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 6px 6px 14px;background:var(--suite-surface);border:1px solid var(--line);border-radius:10px}
+.toolbarStatus{margin:0;font-size:13px;color:var(--muted)}
+.toolbarActions{display:flex;gap:4px}
+.ghost{min-height:36px;display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:0;border-radius:6px;background:transparent;color:var(--suite-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ghost:hover{background:var(--suite-hover)}.ghost[aria-expanded=true]{background:var(--suite-inset)}
+.ghost:focus-visible,.pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.settings{margin:0}
+.picker{display:flex;flex-wrap:wrap;gap:8px}
+.pick{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border:1px solid var(--suite-control);border-radius:8px;background:var(--suite-surface);color:var(--suite-ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease}
+.pick:hover{background:var(--suite-hover)}
+.pick[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--suite-surface));color:var(--suite-ink)}
+.pick svg{color:var(--accent)}
+.generator .workspace{gap:14px}
+.generator .panel{padding:20px;margin-bottom:14px}
+.generator .panel h2{font-size:17px;margin:0 0 14px}
+.generator .aside{top:16px;padding:16px}
+.generator .aside p{margin:0 0 10px}
+.generator .aside .button{margin-top:14px}
+@media(prefers-reduced-motion:reduce){.pick{transition:none}}
