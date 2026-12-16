@@ -53,7 +53,7 @@ async function main() {
   })
   const upload = async file => {
     await page.goto(origin + '/ahsp/rab')
-    await page.getByLabel('Dokumen Excel').setInputFiles(file)
+    await page.getByRole('button', { name: 'RAB', exact: true }).click(); await page.getByLabel('Dokumen RAB').setInputFiles(file)
     await page.getByRole('button', { name: 'Baca dan cocokkan', exact: true }).click()
     await page.getByText(/^Pencocokan selesai\.$/).waitFor()
   }

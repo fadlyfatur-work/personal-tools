@@ -54,7 +54,7 @@ async function main() {
       assert.ok(contrast(theme==='light'?[219,0,0]:[255,0,0],theme==='light'?[255,255,255]:[10,10,10])>=4.5,'Accent text has readable contrast on its card')
     }
     await setMode(page,'light')
-    await page.getByLabel('Dokumen Excel').setInputFiles(root + '/sessions-source.xlsx')
+    await page.getByRole('button', { name: 'RAB', exact: true }).click(); await page.getByLabel('Dokumen RAB').setInputFiles(root + '/sessions-source.xlsx')
     await page.screenshot({path:root+'/swiss-mapping.png',fullPage:true})
     await page.getByRole('button', { name: 'Baca dan cocokkan', exact: true }).click()
     await page.getByText(/^Pencocokan selesai\.$/).waitFor()

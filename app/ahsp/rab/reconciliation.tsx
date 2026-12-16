@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, DownloadSimple, Robot, X } from '@phosphor-icons/react'
 import { ahspPhraseSearchError } from '@/lib/ahsp'
-import { RAB_FIELDS as fields, RAB_MAX_BYTES, RAB_MAX_ROWS, RAB_MAX_SHEETS, extractRabRows, matchRabRow, includeRabRows, confirmRabNoMatch, groupRabRows, updateRabGroup, rabRowKey, rabPercent, rabMoney, rabRecap, rabPrimary, rabDifferences, rabSuggestions, rabText, rabUnit, rabAmountWarning, rabStatusLine, rabDifferenceTags, type RabSheet, type RabMapping, type RabRow, type RabCandidate } from '@/lib/ahspRab'
+import { RAB_FIELDS as fields, RAB_MAX_BYTES, RAB_MAX_ROWS, RAB_MAX_SHEETS, extractRabRows, matchAhspRow, includeRabRows, type AhspMatchMode, confirmRabNoMatch, groupRabRows, updateRabGroup, rabRowKey, rabPercent, rabMoney, rabRecap, rabPrimary, rabDifferences, rabSuggestions, rabText, rabUnit, rabAmountWarning, rabStatusLine, rabDifferenceTags, type RabSheet, type RabMapping, type RabRow, type RabCandidate } from '@/lib/ahspRab'
 import { readRabWorkbook, exportRabWorkbook } from '@/lib/ahspRabExcel'
 import base from '../catalog.module.css'
 import styles from './reconciliation.module.css'
@@ -34,6 +34,8 @@ export default function RabReconciliation() {
   const [selected, setSelected] = useState<string[]>([])
   const [rows, setRows] = useState<RabRow[]>([])
   const [phase, setPhase] = useState<'empty' | 'reading' | 'config' | 'matching' | 'results'>('empty')
+  const [matchMode, setMatchMode] = useState<AhspMatchMode>('umum')
+  const priced = matchMode === 'rab'
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [toast, setToast] = useState<{ text: string } | null>(null)
@@ -82,7 +84,7 @@ export default function RabReconciliation() {
   const dirty = useRef(false)
   const usageLoaded = useCallback((report: RabUsageReport | null) => { setUsageReport(report); if (report) dirty.current = true }, [])
   const chosen = sheets.filter(sheet => selected.includes(sheet.name))
-  const previewRows = useMemo(() => sheets.filter(sheet => selected.includes(sheet.name)).flatMap(sheet => extractRabRows(sheet, sheet.mapping)), [sheets, selected])
+  const previewRows = useMemo(() => sheets.filter(sheet => selected.includes(sheet.name)).flatMap(sheet => extractRabRows(sheet, sheet.mapping, matchMode)), [sheets, selected, matchMode])
   const recap = rabRecap(phase === 'config' ? previewRows : rows)
   const limited = chosen.filter(sheet => sheet.lastRow > RAB_MAX_ROWS)
   const complete = phase === 'results' && recap.pending === 0 && recap.issues === 0 && recap.excludedReview === 0
@@ -106,8 +108,8 @@ export default function RabReconciliation() {
   const suggestionUnits = useMemo(() => [...new Set(catalog.map(item => rabUnit(item.unit)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true })), [catalog])
   const filteredSuggestions = suggestions.filter(item => !searchUnit || rabUnit(item.unit) === searchUnit)
   const duplicates = chosen.flatMap((sheet, i) => chosen.slice(i + 1).flatMap(other => {
-    const a = new Set(extractRabRows(sheet, sheet.mapping).filter(r => !r.excluded).map(r => rabText(r.name)))
-    const b = new Set(extractRabRows(other, other.mapping).filter(r => !r.excluded).map(r => rabText(r.name)))
+    const a = new Set(extractRabRows(sheet, sheet.mapping, matchMode).filter(r => !r.excluded).map(r => rabText(r.name)))
+    const b = new Set(extractRabRows(other, other.mapping, matchMode).filter(r => !r.excluded).map(r => rabText(r.name)))
     const overlap = [...a].filter(name => b.has(name)).length
     return overlap >= 2 && overlap / Math.max(1, Math.min(a.size, b.size)) > .5 ? [`${sheet.name} dan ${other.name}: ${overlap} uraian sama.`] : []
   }))
@@ -146,7 +148,7 @@ export default function RabReconciliation() {
   const restoreSession = (session: RabSavedSession) => {
     if (dirty.current && !window.confirm('Ada perubahan yang belum disimpan. Buka simpanan dan ganti hasil saat ini?')) return
     generation.current++; searchGeneration.current++; request.current?.abort()
-    setSessionId(session.id); setFilename(session.filename); setSheets(session.sheets); setSelected(session.selected); setRows(session.rows); setCatalogAt(session.catalogAt); setUsageReport(session.usageReport); setShowUsage(false)
+    setSessionId(session.id); setMatchMode(session.mode ?? 'rab'); setFilename(session.filename); setSheets(session.sheets); setSelected(session.selected); setRows(session.rows); setCatalogAt(session.catalogAt); setUsageReport(session.usageReport); setShowUsage(false)
     setLimitedAccepted(session.limitedAccepted); setDuplicatesAccepted(session.duplicatesAccepted); setPhase('results'); setError(''); setNotice(`Perhitungan “${session.name}” dibuka dari simpanan ${new Date(session.savedAt).toLocaleString('id-ID')}.`); setPage(1); setTab('unmatched'); setHideChecked(false); setExcludedSelection([]); dirty.current = false
     const id = generation.current
     setRestoring(true)
@@ -182,6 +184,7 @@ export default function RabReconciliation() {
   async function upload(file?: File) {
     if (!file) return
     if (!/\.xlsx$/i.test(file.name)) {
+      if (matchMode === 'umum') { setError('Mode Umum hanya menerima Excel .xlsx.'); if (input.current) input.current.value = ''; return }
       if (!/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) { setError('Pilih Excel .xlsx, PDF, PNG, JPG, atau WebP.'); return }
       if (file.size > RAB_MAX_BYTES) { setError('Ukuran file maksimal 10 MB.'); return }
       setError(''); setAiSource({ file, id: crypto.randomUUID() }); return
@@ -219,7 +222,7 @@ export default function RabReconciliation() {
       const cols = Object.entries(mapping).filter(([key, val]) => key !== 'start' && val).map(([, val]) => val)
       if (new Set(cols).size !== cols.length) { setError(`Kolom pada ${sheet.name} tidak boleh dipakai untuk dua jenis data.`); return }
     }
-    const initial = imported || (resume ? rows : chosen.flatMap(sheet => extractRabRows(sheet, sheet.mapping)))
+    const initial = imported || (resume ? rows : chosen.flatMap(sheet => extractRabRows(sheet, sheet.mapping, matchMode)))
     if (!initial.some(row => !row.excluded)) { setError('Belum ada item pekerjaan. Periksa kolom, awal data, dan baris yang dikecualikan.'); setRows(initial); setPhase('results'); return }
     setRows(initial); setPhase('matching'); setUsageReport(null); dirty.current = true
     const id = ++generation.current, controller = new AbortController()
@@ -242,9 +245,9 @@ export default function RabReconciliation() {
         if (id !== generation.current || controller.signal.aborted) return
         const row = result[i]
         if (!row.excluded && !row.manual) {
-          const key = JSON.stringify([row.name, row.unit, row.reviewed])
+          const key = JSON.stringify([row.name, row.unit, row.reviewed, matchMode === 'umum' ? row.code : ''])
           const cached = memo.get(key)
-          const next = cached ? { ...row, ...cached } : matchRabRow(row, reference)
+          const next = cached ? { ...row, ...cached } : matchAhspRow(row, reference, matchMode)
           if (!cached) memo.set(key, { candidates: next.candidates, candidate: next.candidate, status: next.status })
           result[i] = next
         }
@@ -260,13 +263,13 @@ export default function RabReconciliation() {
   }
   const includeSelected = () => {
     const ids = selectedExcluded.map(row => row.id)
-    setRows(current => includeRabRows(current, ids, catalog)); setExcludedSelection([]); setUsageReport(null); dirty.current = true
+    setRows(current => includeRabRows(current, ids, catalog).map(row => matchMode === 'umum' && catalog.length && ids.includes(row.id) ? matchAhspRow(row, catalog, 'umum') : row)); setExcludedSelection([]); setUsageReport(null); dirty.current = true
     setToast({ text: `${ids.length} baris dimasukkan ke daftar pekerjaan. Pembacaan yang belum jelas tetap perlu diperiksa.` })
   }
   const restoreReading = () => {
     if (!editing) return
     const sheet = chosen.find(sheet => sheet.name === editing.sheet)
-    const original = sheet && extractRabRows(sheet, sheet.mapping).find(row => row.id === editing.id)
+    const original = sheet && extractRabRows(sheet, sheet.mapping, matchMode).find(row => row.id === editing.id)
     if (!original) return
     setDraft({ name: original.name, code: original.code, unit: original.unit, volume: original.volume === null ? '' : String(original.volume), price: original.price === null ? '' : String(original.price), total: original.total === null ? '' : String(original.total), excluded: original.excluded, exclusion: original.exclusion, acknowledged: original.reviewed }); setEditError('')
   }
@@ -278,12 +281,12 @@ export default function RabReconciliation() {
     const numeric = [draft.volume, draft.price, draft.total].map(text => text === '' ? null : Number(text))
     if (numeric.some(n => n !== null && !Number.isFinite(n))) { setEditError('Angka berada di luar batas yang dapat dibaca.'); return }
     let next: RabRow = { ...editing, name: draft.name.trim(), code: draft.code.trim(), unit: draft.unit.trim(), volume: numeric[0], price: numeric[1], total: numeric[2], excluded: draft.excluded, exclusion: draft.excluded ? draft.exclusion.trim() : '', reviewed: draft.excluded || draft.acknowledged, noMatch: false, candidate: null, candidates: [], manual: false, status: 'pending', resolution: '', history: [...editing.history, `${new Date().toISOString()}: pembacaan diperiksa/dikoreksi; ${draft.excluded ? `dikecualikan: ${draft.exclusion}` : 'item diikutkan'}.`] }
-    if (catalog.length) next = matchRabRow(next, catalog)
+    if (catalog.length) next = matchAhspRow(next, catalog, matchMode)
     if (applyReadingGroup && !draft.excluded && members(editing).length > 1) {
       replaceGroup(editing, item => {
         if (item.id === editing.id) return next
         const updated: RabRow = { ...item, name: next.name, code: next.code, reviewed: true, noMatch: false, candidate: null, candidates: [], manual: false, status: 'pending', resolution: '', history: [...item.history, `${new Date().toISOString()}: uraian/kode dan konfirmasi pembacaan diterapkan ke grup; satuan dan angka dipertahankan.`] }
-        return catalog.length ? matchRabRow(updated, catalog) : updated
+        return catalog.length ? matchAhspRow(updated, catalog, matchMode) : updated
       }, 'Pemeriksaan grup disimpan.')
     } else replaceRow(next)
     closeEdit()
@@ -320,7 +323,7 @@ export default function RabReconciliation() {
     setExporting(true); setError('')
     try {
       await paint()
-      const bytes = exportRabWorkbook(rows, { filename, sheets: chosen.map(sheet => ({ name: sheet.name, lastRow: sheet.lastRow, start: sheet.mapping.start })), catalogAt, completed: complete, usage: usageReport ?? undefined })
+      const bytes = exportRabWorkbook(rows, { filename, sheets: chosen.map(sheet => ({ name: sheet.name, lastRow: sheet.lastRow, start: sheet.mapping.start })), catalogAt, completed: complete, usage: usageReport ?? undefined, mode: matchMode })
       const blob = new Blob([new Uint8Array(bytes)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
       const url = URL.createObjectURL(blob), anchor = document.createElement('a')
       anchor.href = url; anchor.download = `Rekap Pencocokan - ${filename}`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 30000)
@@ -337,11 +340,11 @@ export default function RabReconciliation() {
   </div>)
   const table = (list: RabRow[], title: string) => <section className={styles.resultGroup} key={title} aria-label={title} data-rab-tablegroup>
     <h3>{title}</h3><div className={styles.tableScroll} tabIndex={0} role="region" aria-label={`Tabel ${title}`}><table>
-      <thead><tr><th scope="col">Pekerjaan dari Excel</th><th scope="col">Volume dan harga sumber</th><th scope="col">Pasangan AHSP</th><th scope="col">Tindakan</th></tr></thead>
+      <thead><tr><th scope="col">Pekerjaan dari Excel</th>{priced && <th scope="col">Volume dan harga sumber</th>}<th scope="col">Pasangan AHSP</th><th scope="col">Tindakan</th></tr></thead>
       <tbody>{list.map(row => <tr key={row.id} className={row.noMatch ? styles.checkedRow : undefined}>
         <td data-label="Pekerjaan dari Excel"><strong>{row.name}</strong>{row.name !== row.originalName && <small>Asli: {row.originalName}</small>}<small>{row.code || 'Tanpa kode'}</small><button type="button" className={styles.occurrenceButton} title="Item dengan nama dan kode sama. Pasangan berlaku untuk semuanya." onClick={() => openOccurrences(row)}>{members(row).length} kemunculan</button><span className={styles.state}>{groupMap.get(rabRowKey(row))?.mixed ? 'Keputusan berbeda · periksa grup' : label(row)}</span>{!groupReviewed(row) && <p className={styles.problem}>Pembacaan perlu dikonfirmasi.</p>}</td>
-        <td data-label="Volume dan harga sumber">{members(row).length > 1 ? <><p>Angka dipertahankan per kemunculan.</p><button type="button" onClick={() => openOccurrences(row)}>Lihat volume dan harga</button><small>{[...new Set(members(row).map(item => item.unit || 'Satuan kosong'))].join(' · ')}</small></> : <><dl className={styles.numbers}><div><dt>Volume</dt><dd>{value(row.volume)} {row.unit}</dd></div><div><dt>Harga Satuan (Rupiah)</dt><dd>{row.price === null ? 'Kosong' : rabMoney(row.price)}</dd></div><div><dt>Total (Rupiah)</dt><dd>{row.total === null ? 'Kosong' : rabMoney(row.total)}</dd></div></dl>{rabAmountWarning(row) && <small>{rabAmountWarning(row)}</small>}</>}</td>
-        <td data-label="Pasangan AHSP">{row.noMatch ? <p>Sudah diperiksa tanpa pasangan. Item tetap masuk Final RAB dengan data sumber.</p> : row.candidate ? <><strong>{row.candidate.name}</strong><small>{row.candidate.code || 'Tanpa kode'} · {row.candidate.unit} · {row.candidate.regulation}</small>{itemComponents(row.candidate, true)}{!rabPrimary(row.candidate) && <p className={styles.problem}>{row.candidate.regulation_status || 'Referensi tambahan'}</p>}{differenceTags(row, row.candidate)}{row.resolution && <small>Catatan manual: {row.resolution}</small>}</> : row.candidates.length ? candidateList(row.candidates.slice(0, 2), row) : <p>{row.status === 'pending' ? 'Menunggu pencocokan.' : 'Belum ada kandidat. Coba Cari pasangan.'}</p>}</td>
+        {priced && <td data-label="Volume dan harga sumber">{members(row).length > 1 ? <><p>Angka dipertahankan per kemunculan.</p><button type="button" onClick={() => openOccurrences(row)}>Lihat volume dan harga</button><small>{[...new Set(members(row).map(item => item.unit || 'Satuan kosong'))].join(' · ')}</small></> : <><dl className={styles.numbers}><div><dt>Volume</dt><dd>{value(row.volume)} {row.unit}</dd></div><div><dt>Harga Satuan (Rupiah)</dt><dd>{row.price === null ? 'Kosong' : rabMoney(row.price)}</dd></div><div><dt>Total (Rupiah)</dt><dd>{row.total === null ? 'Kosong' : rabMoney(row.total)}</dd></div></dl>{rabAmountWarning(row) && <small>{rabAmountWarning(row)}</small>}</>}</td>}
+        <td data-label="Pasangan AHSP">{row.noMatch ? <p>Sudah diperiksa tanpa pasangan. Item tetap masuk {priced ? 'Final RAB' : 'sheet Hasil'} dengan data sumber.</p> : row.candidate ? <><strong>{row.candidate.name}</strong><small>{row.candidate.code || 'Tanpa kode'} · {row.candidate.unit} · {row.candidate.regulation}</small>{itemComponents(row.candidate, true)}{!rabPrimary(row.candidate) && <p className={styles.problem}>{row.candidate.regulation_status || 'Referensi tambahan'}</p>}{differenceTags(row, row.candidate)}{row.resolution && <small>Catatan manual: {row.resolution}</small>}</> : row.candidates.length ? candidateList(row.candidates.slice(0, 2), row) : <p>{row.status === 'pending' ? 'Menunggu pencocokan.' : 'Belum ada kandidat. Coba Cari pasangan.'}</p>}</td>
         <td data-label="Tindakan"><div className={styles.rowActions}><button type="button" onClick={() => openEdit(row)}>Periksa data</button><button type="button" onClick={() => openSearch(row)} disabled={!catalog.length || !groupReviewed(row)}>Cari pasangan</button>{row.candidate ? <button type="button" onClick={() => undo(row)}>Batalkan pasangan</button> : row.noMatch ? <button type="button" onClick={() => replaceGroup(row, item => ({ ...item, noMatch: false, manual: true, status: 'review', history: [...item.history, `${new Date().toISOString()}: pemeriksaan kecocokan dibuka kembali.`] }), 'Pemeriksaan dibuka kembali.')}>Periksa kembali</button> : <button type="button" onClick={() => replaceGroup(row, confirmRabNoMatch, 'Ditandai tidak ada kecocokan dan dapat dilewati.')}>Tidak ada kecocokan</button>}</div></td>
       </tr>)}</tbody>
     </table></div></section>
@@ -349,7 +352,7 @@ export default function RabReconciliation() {
   return <main className={`${base.page} ${styles.app} ${swiss.page}`} data-theme={appearance.mode} data-palette={appearance.palette}><div className={base.container}>
     <header className={base.header} data-ahsp-header><Link href="/ahsp" onClick={e => { if (dirty.current && !window.confirm('Perubahan terakhir belum disimpan atau diunduh. Tinggalkan halaman?')) e.preventDefault() }}>Kembali ke katalog AHSP</Link>
       <div className={swiss.headerTools}><button type="button" className={swiss.approvalIcon} aria-haspopup="dialog" onClick={() => setAiOpen(true)}><Robot size={20} aria-hidden="true" />AI</button><AppearancePicker appearance={appearance} /></div>
-      <div data-ahsp-heading><h1>Pencocokan Master AHSP</h1><p>Cocokkan item RAB dengan AHSP SE 47/2026 dan Permen 08/2023.</p></div>
+      <div data-ahsp-heading><h1>Pencocokan AHSP</h1><p>Cocokkan daftar pekerjaan Excel dengan AHSP SE 47/2026 dan Permen 08/2023.</p></div>
     </header>
     {(rows.length > 0 || phase === 'matching') && <section className={styles.summary} aria-label="Rekapitulasi pencocokan" data-rab-summary aria-live="polite" aria-busy={phase === 'reading' || phase === 'matching'}>
       <div className={styles.summaryHeading}><div className={styles.headingHelp}><h2>Rekapitulasi</h2><button type="button" className={`${base.helpButton} ${styles.recapHelpButton}`} popoverTarget="rab-recap-help" aria-label="Tentang rekapitulasi"><span aria-hidden="true">?</span></button></div><span className={base.loadingIndicator}>{(phase === 'reading' || phase === 'matching') && <span className={base.spinner} aria-hidden="true" />}{phase === 'reading' ? 'Membaca workbook…' : phase === 'matching' ? 'Sementara · pencocokan berjalan…' : phase === 'config' ? 'Pilih sheet dan periksa kolom' : rows.length ? complete ? 'Pencocokan selesai' : 'Hasil sementara' : 'Belum ada dokumen'}</span></div>
@@ -358,28 +361,28 @@ export default function RabReconciliation() {
         <div><dt>Cocok utama</dt><dd>Pasangan dari SE 47/2026 atau Permen 08/2023.</dd></div>
         <div><dt>Cocok tambahan</dt><dd>Pasangan dari regulasi lain, dihitung terpisah.</dd></div>
         <div><dt>Perlu ditinjau</dt><dd>Ada kandidat yang belum dipilih atau data belum dikonfirmasi.</dd></div>
-        <div><dt>Belum ditemukan</dt><dd>Tidak ada kandidat. Item tetap masuk Final RAB.</dd></div>
+        <div><dt>Belum ditemukan</dt><dd>Tidak ada kandidat. Item tetap masuk {priced ? 'Final RAB' : 'sheet Hasil'}.</dd></div>
         <div><dt>Belum dicocokkan</dt><dd>Menunggu proses, misalnya setelah pencocokan dihentikan.</dd></div>
         <div><dt>Persentase</dt><dd>Item cocok dibagi item diperiksa.</dd></div>
-        <div><dt>Total harga (Rp)</dt><dd>Jumlah total dari Excel. Nilai kosong tidak dihitung.</dd></div>
+        {priced && <div><dt>Total harga (Rp)</dt><dd>Jumlah total dari Excel. Nilai kosong tidak dihitung.</dd></div>}
       </dl><button type="button" popoverTarget="rab-recap-help" popoverTargetAction="hide">Tutup</button></div>
       <div className={styles.summaryMain}><dl className={styles.recapLead}><dt>Total item cocok</dt><dd>{number.format(recap.primary + recap.additional)}<span>{rabPercent(recap.percent + recap.additionalPercent)}%</span></dd><dd className={styles.recapContext}>dari {number.format(recap.total)} item diperiksa</dd></dl><dl className={styles.recap}>{[['Item diperiksa', number.format(recap.total)], ['Cocok utama', `${number.format(recap.primary)} (${rabPercent(recap.percent)}%)`], ['Cocok tambahan', `${number.format(recap.additional)} (${rabPercent(recap.additionalPercent)}%)`], ['Perlu ditinjau', number.format(recap.review)], ['Belum ditemukan', number.format(recap.missing)], ['Belum dicocokkan', number.format(recap.pending)]].map(([text, n]) => <div key={text}><dt>{text}</dt><dd>{n}</dd></div>)}</dl></div>
-      {(rows.length > 0 || phase === 'config') && <dl className={styles.summaryPrice}><dt>Total harga (Rp)</dt><dd>{rabMoney(recap.amount)}</dd></dl>}{limited.length > 0 && <p className={styles.help}>Cakupan terbatas hingga baris Excel 1–1.000 per sheet terpilih.</p>}
+      {priced && (rows.length > 0 || phase === 'config') && <dl className={styles.summaryPrice}><dt>Total harga (Rp)</dt><dd>{rabMoney(recap.amount)}</dd></dl>}{limited.length > 0 && <p className={styles.help}>Cakupan terbatas hingga baris Excel 1–1.000 per sheet terpilih.</p>}
     </section>}
     {error && <div className={styles.problem} role="alert">{error}</div>}<p className={styles.notice} role="status">{notice}</p>
     <div className={swiss.workspace} data-stage={phase}>
-    {(phase === 'empty' || phase === 'reading') && <section className={styles.panel} data-rab-panel aria-labelledby="upload-title"><h2 id="upload-title">Unggah dokumen</h2><p>Excel, PDF, atau gambar · maks. 10 MB.</p><label>Dokumen RAB<input ref={input} type="file" accept=".xlsx,.pdf,.png,.jpg,.jpeg,.webp,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,image/png,image/jpeg,image/webp" disabled={phase === 'reading' || aiBusy} onChange={e => { void upload(e.target.files?.[0]) }} /></label>{phase === 'reading' && <><p className={base.loadingIndicator} role="status"><span className={base.spinner} aria-hidden="true" />Membaca workbook…</p><button type="button" onClick={reset}>Batalkan</button></>}</section>}
-    {!aiSource && <SavedSessions activeId={sessionId} disabled={phase === 'reading' || phase === 'matching' || restoring} current={phase === 'results' ? { filename, sheets: chosen, selected, rows, catalogAt, limitedAccepted, duplicatesAccepted, usageReport } : null} onRestore={restoreSession} onSaved={session => { setSessionId(session.id); dirty.current = false }} />}
+    {(phase === 'empty' || phase === 'reading') && <section className={styles.panel} data-rab-panel aria-labelledby="upload-title"><h2 id="upload-title">Unggah dokumen</h2><div className={styles.modeSwitch} role="group" aria-label="Jenis daftar">{(['umum', 'rab'] as const).map(option => <button key={option} type="button" aria-pressed={matchMode === option} disabled={phase !== 'empty' || !!aiSource} onClick={() => { setMatchMode(option); setError('') }}>{option === 'umum' ? 'Umum' : 'RAB'}</button>)}</div><p>{priced ? 'Termasuk volume, harga, dan Final RAB. Excel, PDF, atau gambar · maks. 10 MB.' : 'Kode, uraian, dan satuan. Harga tidak dibaca. Excel .xlsx · maks. 10 MB.'}</p><label>{priced ? 'Dokumen RAB' : 'Daftar pekerjaan'}<input ref={input} type="file" accept={priced ? '.xlsx,.pdf,.png,.jpg,.jpeg,.webp,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,image/png,image/jpeg,image/webp' : '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'} disabled={phase === 'reading' || aiBusy} onChange={e => { void upload(e.target.files?.[0]) }} /></label>{phase === 'reading' && <><p className={base.loadingIndicator} role="status"><span className={base.spinner} aria-hidden="true" />Membaca workbook…</p><button type="button" onClick={reset}>Batalkan</button></>}</section>}
+    {!aiSource && <SavedSessions activeId={sessionId} disabled={phase === 'reading' || phase === 'matching' || restoring} current={phase === 'results' ? { mode: matchMode, filename, sheets: chosen, selected, rows, catalogAt, limitedAccepted, duplicatesAccepted, usageReport } : null} onRestore={restoreSession} onSaved={session => { setSessionId(session.id); dirty.current = false }} />}
     </div>
     <AiAccessDialog ai={ai} open={aiOpen} onClose={() => setAiOpen(false)} disabled={phase === 'reading' || phase === 'matching' || restoring} />
-    <AiImport ai={ai} onOpenAccess={() => setAiOpen(true)} source={aiSource} disabled={phase === 'reading' || phase === 'matching' || restoring} onClear={() => { setAiSource(null); if (input.current) input.current.value = '' }} onAccept={(sourceName, importedRows) => {
+    {priced && <AiImport ai={ai} onOpenAccess={() => setAiOpen(true)} source={aiSource} disabled={phase === 'reading' || phase === 'matching' || restoring} onClear={() => { setAiSource(null); if (input.current) input.current.value = '' }} onAccept={(sourceName, importedRows) => {
       setFilename(sourceName); setSheets([]); setSelected([]); setSessionId(null); setAiSource(null); setLimitedAccepted(false); setDuplicatesAccepted(false); setShowUsage(false); setUsageReport(null); setExcludedSelection([]); setHideChecked(false)
       void process(false, importedRows)
-    }} />
+    }} />}
     {restoring && <p className={base.loadingIndicator} role="status"><span className={base.spinner} aria-hidden="true" />Memeriksa katalog untuk simpanan ini…</p>}
     {phase === 'config' && <section className={styles.panel} data-rab-panel aria-label="Pengaturan pembacaan"><h2>Sheet dan kolom sumber</h2><p>{filename} · pilih 1 sampai 3 sheet, maks. 1.000 baris per sheet.</p>
       <fieldset className={styles.sheetChoices}><legend>Sheet yang diproses ({selected.length}/3)</legend>{sheets.map(sheet => <label key={sheet.name}><input type="checkbox" checked={selected.includes(sheet.name)} disabled={!selected.includes(sheet.name) && selected.length >= 3} onChange={e => { setSelected(current => e.target.checked ? [...current, sheet.name] : current.filter(name => name !== sheet.name)); setLimitedAccepted(false); setDuplicatesAccepted(false) }} /><span>{sheet.name}{sheet.hidden ? ' (tersembunyi)' : ''} · baris terakhir berisi: {sheet.lastRow}{sheet.lastRow > RAB_MAX_ROWS ? ' · melewati batas' : ''}</span></label>)}</fieldset>
-      {chosen.map(sheet => <SheetMapping key={sheet.name} sheet={sheet} onChange={mapping => changeMapping(sheet.name, mapping)} />)}
+      {chosen.map(sheet => <SheetMapping key={sheet.name} sheet={sheet} mode={matchMode} onChange={mapping => changeMapping(sheet.name, mapping)} />)}
       {limited.length > 0 && <div className={styles.problem}><strong>Bagian dokumen akan dibatasi.</strong>{limited.map(sheet => <p key={sheet.name}>{sheet.name}: isi melewati baris 1.000. Hanya baris Excel 1–1.000 diproses. Bagian setelahnya tidak masuk rekap.</p>)}<label className={styles.checkbox}><input type="checkbox" checked={limitedAccepted} onChange={e => setLimitedAccepted(e.target.checked)} />Lanjutkan dengan 1.000 baris pertama</label></div>}
       {duplicates.length > 0 && <div className={styles.problem}><strong>Periksa kemungkinan rincian dan rekap terhitung ganda.</strong>{duplicates.map(text => <p key={text}>{text}</p>)}<label className={styles.checkbox}><input type="checkbox" checked={duplicatesAccepted} onChange={e => setDuplicatesAccepted(e.target.checked)} />Saya sudah memeriksa dan tetap memakai sheet yang dipilih.</label></div>}
       <div className={styles.actions}><button type="button" className={styles.primary} onClick={() => { void process() }}>Baca dan cocokkan</button><button type="button" onClick={reset}>Batalkan</button></div>
@@ -399,7 +402,7 @@ export default function RabReconciliation() {
       <div className={styles.modalHeader}><h2 id="edit-title">Periksa pembacaan item</h2><button type="button" onClick={closeEdit}>Tutup</button></div>
       {editing && draft && <form className={styles.modalBody} onSubmit={e => { e.preventDefault(); saveEdit() }}><p>{editing.sheet}!{editing.source} · Asli: {editing.originalName}</p>{editing.issues.length > 0 && <ul className={styles.problem}>{editing.issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>}
         {inspectedItem ? <>{!editing.candidate && <p className={styles.help}>Komponen berikut milik kandidat terdekat; belum ditetapkan sebagai pasangan pekerjaan.</p>}{itemComponents(inspectedItem)}</> : <p className={styles.help}>Belum ada pasangan atau kandidat AHSP untuk menampilkan rincian MPTK.</p>}
-        <div className={styles.editFields}>{Object.entries(fields).map(([key, text]) => <label key={key}>{text}<input aria-label={text} type={['volume', 'price', 'total'].includes(key) ? 'number' : 'text'} placeholder={['volume', 'price', 'total'].includes(key) ? 'Contoh: 1250.5' : undefined} step="any" value={draft[key as keyof typeof fields]} onChange={e => setDraft({ ...draft, [key]: e.target.value })} />{key !== 'name' && <small>Sumber {editing.refs[key] || 'tidak dipetakan'}: {editing.raw[key] || 'Kosong'}</small>}</label>)}</div>
+        <div className={styles.editFields}>{Object.entries(fields).filter(([key]) => priced || ['code', 'name', 'unit'].includes(key)).map(([key, text]) => <label key={key}>{text}<input aria-label={text} type={['volume', 'price', 'total'].includes(key) ? 'number' : 'text'} placeholder={['volume', 'price', 'total'].includes(key) ? 'Contoh: 1250.5' : undefined} step="any" value={draft[key as keyof typeof fields]} onChange={e => setDraft({ ...draft, [key]: e.target.value })} />{key !== 'name' && <small>Sumber {editing.refs[key] || 'tidak dipetakan'}: {editing.raw[key] || 'Kosong'}</small>}</label>)}</div>
         
         {!editing.document && <button type="button" onClick={restoreReading}>Pulihkan isian dari sumber</button>}
         {!draft.excluded && members(editing).length > 1 && <><button type="button" onClick={() => openOccurrences(editing)}>Lihat {members(editing).length} kemunculan sebelum konfirmasi grup</button><label className={styles.checkbox}><input type="checkbox" checked={applyReadingGroup} onChange={e => setApplyReadingGroup(e.target.checked)} />Terapkan uraian, kode, dan konfirmasi pembacaan ke semua {members(editing).length} kemunculan. Satuan dan angka kemunculan lain tetap.</label></>}
@@ -427,7 +430,7 @@ export default function RabReconciliation() {
     </dialog>
     <dialog ref={occurrenceDialog} className={`${base.dialog} ${styles.dialog}`} aria-labelledby="occurrence-title" onCancel={closeOccurrences}>
       <div className={styles.modalHeader}><h2 id="occurrence-title">Kemunculan item pekerjaan</h2><button type="button" onClick={closeOccurrences}>Tutup</button></div>
-      {occurrences && <div className={styles.modalBody}><p><strong>{occurrences.name}</strong> · {occurrences.code || 'Tanpa kode'} · {members(occurrences).length} kemunculan</p><p className={styles.help}>Nama dan kode sama persis. Satuan dan angka tetap mengikuti masing-masing baris sumber.</p><ul className={styles.occurrenceList}>{members(occurrences).slice((occurrencePage-1)*25, occurrencePage*25).map(row => <li key={row.id}><strong>{row.sheet}!{row.source} · baris {row.row}</strong><small>{label(row)}</small><dl className={styles.numbers}><div><dt>Volume / satuan</dt><dd>{value(row.volume)} {row.unit}</dd></div><div><dt>Harga Satuan (Rupiah)</dt><dd>{row.price === null ? 'Kosong' : rabMoney(row.price)}</dd></div><div><dt>Total harga (Rp)</dt><dd>{row.total === null ? 'Kosong' : rabMoney(row.total)}</dd></div></dl>{row.candidate && <p>{row.candidate.code} · {row.candidate.name} · {row.candidate.regulation}</p>}<button type="button" onClick={() => { closeOccurrences(); closeEdit(); openEdit(row) }}>Periksa baris {row.row}</button></li>)}</ul><nav className={styles.pagination} aria-label="Halaman kemunculan"><button type="button" disabled={occurrencePage <= 1} onClick={() => setOccurrencePage(page => page-1)}>Sebelumnya</button><span>{occurrencePage} / {Math.max(1, Math.ceil(members(occurrences).length/25))}</span><button type="button" disabled={occurrencePage*25 >= members(occurrences).length} onClick={() => setOccurrencePage(page => page+1)}>Berikutnya</button></nav></div>}
+      {occurrences && <div className={styles.modalBody}><p><strong>{occurrences.name}</strong> · {occurrences.code || 'Tanpa kode'} · {members(occurrences).length} kemunculan</p><p className={styles.help}>Nama dan kode sama persis. Satuan dan angka tetap mengikuti masing-masing baris sumber.</p><ul className={styles.occurrenceList}>{members(occurrences).slice((occurrencePage-1)*25, occurrencePage*25).map(row => <li key={row.id}><strong>{row.sheet}!{row.source} · baris {row.row}</strong><small>{label(row)}</small>{priced ? <dl className={styles.numbers}><div><dt>Volume / satuan</dt><dd>{value(row.volume)} {row.unit}</dd></div><div><dt>Harga Satuan (Rupiah)</dt><dd>{row.price === null ? 'Kosong' : rabMoney(row.price)}</dd></div><div><dt>Total harga (Rp)</dt><dd>{row.total === null ? 'Kosong' : rabMoney(row.total)}</dd></div></dl> : <small>Satuan: {row.unit || 'kosong'}</small>}{row.candidate && <p>{row.candidate.code} · {row.candidate.name} · {row.candidate.regulation}</p>}<button type="button" onClick={() => { closeOccurrences(); closeEdit(); openEdit(row) }}>Periksa baris {row.row}</button></li>)}</ul><nav className={styles.pagination} aria-label="Halaman kemunculan"><button type="button" disabled={occurrencePage <= 1} onClick={() => setOccurrencePage(page => page-1)}>Sebelumnya</button><span>{occurrencePage} / {Math.max(1, Math.ceil(members(occurrences).length/25))}</span><button type="button" disabled={occurrencePage*25 >= members(occurrences).length} onClick={() => setOccurrencePage(page => page+1)}>Berikutnya</button></nav></div>}
     </dialog>
     <div className={base.copyToastRegion} role="status" aria-live="polite" aria-atomic="true">{toast && <div className={`${base.copyToast} ${styles.toast}`}><Check size={20} aria-hidden="true" /><p>{toast.text}</p><button type="button" aria-label="Tutup notifikasi" onClick={() => setToast(null)}><X size={18} aria-hidden="true" /></button></div>}</div>
   </div></main>

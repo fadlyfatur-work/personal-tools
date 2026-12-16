@@ -14,7 +14,7 @@ async function main() {
   await page.route('**/api/ahsp/rab/ai/profiles', route => { unexpected.push('Profiles request'); return route.abort() })
   try {
     await page.goto('http://localhost:3000/ahsp/rab')
-    await page.getByRole('heading', { name: 'Pencocokan Master AHSP', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Pencocokan AHSP', exact: true }).waitFor()
     for (const width of [1440, 768, 390, 320]) for (const mode of ['light', 'dark']) {
       await page.setViewportSize({ width, height: 1000 })
       await setMode(page, mode)

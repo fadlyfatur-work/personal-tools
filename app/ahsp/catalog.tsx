@@ -285,7 +285,7 @@ export default function AhspCatalog() {
 
       <div className={styles.context} data-ahsp-navigation>
         <Link href="/ahsp/mptk" className={styles.mptkButton} data-ahsp-nav>Rekapitulasi MPTK</Link>
-        <Link href="/ahsp/rab" className={styles.mptkButton} data-ahsp-nav>Pencocokan RAB</Link>
+        <Link href="/ahsp/rab" className={styles.mptkButton} data-ahsp-nav>Pencocokan AHSP</Link>
         <span>{options ? `${number.format(options.total)} pekerjaan unik${options.version_total ? ` · ${number.format(options.version_total)} versi/sumber` : ''} (termasuk arsip)` : ''}</span>
         <button type="button" aria-expanded={showSources} onClick={() => setShowSources(v => !v)}>Sumber dan cakupan data</button>
       </div>

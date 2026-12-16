@@ -18,7 +18,7 @@ async function main() {
   const results = []
   try {
     await page.goto(origin + '/ahsp/rab')
-    await page.getByRole('heading', { name: 'Pencocokan Master AHSP', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Pencocokan AHSP', exact: true }).waitFor()
     await page.addScriptTag({ content: fs.readFileSync('node_modules/pizzip/dist/pizzip.min.js', 'utf8') })
     await page.evaluate(({ core, rab, excel }) => {
       const execute = (code, imports) => { const exports = {}; new Function('require', 'exports', code)(name => imports[name], exports); return exports }
@@ -58,7 +58,7 @@ async function main() {
     })
     const holdPaint = () => page.evaluate(() => { window.rabPaint.hold = true })
     const releasePaint = () => page.evaluate(() => { window.rabPaint.hold = false; for (const callback of window.rabPaint.callbacks.splice(0)) callback(performance.now()) })
-    await page.getByLabel('Dokumen Excel').setInputFiles(path.join(sampleDir, 'DKH KALTENG.xlsx'))
+    await page.getByRole('button', { name: 'RAB', exact: true }).click(); await page.getByLabel('Dokumen RAB').setInputFiles(path.join(sampleDir, 'DKH KALTENG.xlsx'))
     const recapRegion = page.getByRole('region', { name: 'Rekapitulasi pencocokan' })
     await recapRegion.getByText('Membaca workbook…', { exact: true }).waitFor()
     assert.equal(await recapRegion.locator('[class*="spinner"]').isVisible(), true, 'Workbook reading shows a spinner')
@@ -182,7 +182,7 @@ async function main() {
     fs.writeFileSync('.next/rab-tests/limits.xlsx', fixture.generate({ type: 'nodebuffer' }))
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.getByRole('button', { name: 'Ganti file', exact: true }).click()
-    await page.getByLabel('Dokumen Excel').setInputFiles('.next/rab-tests/limits.xlsx')
+    await page.getByRole('button', { name: 'RAB', exact: true }).click(); await page.getByLabel('Dokumen RAB').setInputFiles('.next/rab-tests/limits.xlsx')
     const choices = page.getByRole('group', { name: /^Sheet yang diproses/ }).getByRole('checkbox')
     await choices.nth(1).check(); await choices.nth(2).check()
     assert.equal(await choices.nth(3).isDisabled(), true, 'Only three sheets selectable')
@@ -222,7 +222,7 @@ async function main() {
     fixture.file('xl/worksheets/sheet1.xml', `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${c('A1', 'Uraian')}${c('B1', 'Satuan')}${c('C1', 'Volume')}${c('D1', 'Harga Satuan')}${c('E1', 'Jumlah Harga')}</row><row r="2">${c('A2', archived.name)}${c('B2', archived.unit)}<c r="C2"><v>1</v></c><c r="D2"><v>10</v></c><c r="E2"><v>10</v></c></row></sheetData></worksheet>`)
     fs.writeFileSync('.next/rab-tests/archive.xlsx', fixture.generate({ type: 'nodebuffer' }))
     await page.goto(origin + '/ahsp/rab')
-    await page.getByLabel('Dokumen Excel').setInputFiles('.next/rab-tests/archive.xlsx')
+    await page.getByRole('button', { name: 'RAB', exact: true }).click(); await page.getByLabel('Dokumen RAB').setInputFiles('.next/rab-tests/archive.xlsx')
     await page.getByRole('button', { name: 'Baca dan cocokkan', exact: true }).click()
     await page.getByText(/^Pencocokan selesai\.$/).waitFor({ timeout: 60000 })
     assert.ok((await recapRegion.locator('dl[class*="recap"] > div').nth(1).innerText()).includes('0 (0,00%)'))
@@ -232,7 +232,7 @@ async function main() {
     assert.equal(await page.getByRole('heading', { name: 'Regulasi utama · SE 47/2026 dan Permen 08/2023', exact: true }).count(), 0)
     await page.goto(origin + '/ahsp/rab')
     await page.route('**/api/ahsp/rab', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Katalog gagal dimuat untuk uji pemulihan.' }) }))
-    await page.getByLabel('Dokumen Excel').setInputFiles(path.join(sampleDir, 'DKH JATIM.xlsx'))
+    await page.getByRole('button', { name: 'RAB', exact: true }).click(); await page.getByLabel('Dokumen RAB').setInputFiles(path.join(sampleDir, 'DKH JATIM.xlsx'))
     await page.getByRole('button', { name: 'Baca dan cocokkan', exact: true }).click()
     await page.getByRole('alert').getByText('Katalog gagal dimuat untuk uji pemulihan.', { exact: true }).waitFor()
     assert.ok((await page.getByRole('region', { name: 'Rekapitulasi pencocokan' }).innerText()).includes('23'))

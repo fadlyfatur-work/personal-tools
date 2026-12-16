@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CaretDown, Check, X } from '@phosphor-icons/react'
-import { RAB_FIELDS, RAB_MAX_ROWS, detectRabMapping, extractRabRows, rabColumnIndex, rabText, type RabMapping, type RabSheet } from '@/lib/ahspRab'
+import { RAB_FIELDS, RAB_MAX_ROWS, detectRabMapping, extractRabRows, type AhspMatchMode, rabColumnIndex, rabText, type RabMapping, type RabSheet } from '@/lib/ahspRab'
 import base from '../catalog.module.css'
 import styles from './sheet-mapping.module.css'
 
 type Field = keyof typeof RAB_FIELDS
-const order: Field[] = ['code', 'name', 'unit', 'volume', 'price', 'total']
+const fieldOrder: Field[] = ['code', 'name', 'unit', 'volume', 'price', 'total']
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 10 })
 const countPerPage = 5
 
@@ -33,7 +33,8 @@ function headerText(sheet: RabSheet, column: string) {
   return labels.slice(-2).join(' / ') || 'Tanpa header'
 }
 
-export default function SheetMapping({ sheet, onChange }: { sheet: RabSheet; onChange: (mapping: RabMapping) => void }) {
+export default function SheetMapping({ sheet, mode = 'rab', onChange }: { sheet: RabSheet; mode?: AhspMatchMode; onChange: (mapping: RabMapping) => void }) {
+  const order = mode === 'umum' ? fieldOrder.filter(field => ['code', 'name', 'unit'].includes(field)) : fieldOrder
   const [view, setView] = useState<'read' | 'source'>('read')
   const [page, setPage] = useState(1)
   const [showExcluded, setShowExcluded] = useState(false)
@@ -50,7 +51,7 @@ export default function SheetMapping({ sheet, onChange }: { sheet: RabSheet; onC
   const trigger = useRef<HTMLButtonElement | null>(null)
   const cellDialog = useRef<HTMLDialogElement>(null)
   const pickerId = useId()
-  const rows = useMemo(() => extractRabRows(sheet, sheet.mapping), [sheet])
+  const rows = useMemo(() => extractRabRows(sheet, sheet.mapping, mode), [sheet, mode])
   const activeRows = rows.filter(row => !row.excluded)
   const excluded = rows.length - activeRows.length
   const displayed = showExcluded ? rows : activeRows
