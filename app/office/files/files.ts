@@ -5,7 +5,7 @@ export type FileItem={id:string;name:string;size_bytes:number;mime:string;url:st
 
 export const MAX_BYTES=50*1024*1024
 export const PIN_PATTERN=/^\d{5,12}$/
-export const pinInput={type:'password',inputMode:'numeric',pattern:'[0-9]{5,12}',minLength:5,maxLength:12} as const
+export const pinInput={inputMode:'numeric',pattern:'[0-9]{5,12}',minLength:5,maxLength:12} as const
 
 export const formatSize=(bytes:number)=>bytes<1024?`${bytes} B`:bytes<1048576?`${(bytes/1024).toFixed(1)} KB`:`${(bytes/1048576).toFixed(1)} MB`
 export const formatDate=(value:string)=>new Date(value).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})

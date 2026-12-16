@@ -1,7 +1,7 @@
 'use client'
 import {useState} from 'react'
 import {toolsRequest} from '@/lib/tools/client'
-import {Modal,Wizard,ui} from '@/app/office/ui'
+import {Modal,PasswordInput,Wizard,ui} from '@/app/office/ui'
 import {AddItemForm} from './add-item'
 import {json,message,pinInput,roomWizardCanNext,type Room} from './files'
 
@@ -28,7 +28,7 @@ export function RoomWizard({onClose,onCreated}:{onClose():void;onCreated(room:Ro
         <label className={ui.label}>Keterangan (opsional)<input className={ui.input} maxLength={500} value={draft.description} onChange={event=>setDraft({...draft,description:event.target.value})}/></label>
       </>}
       {step===1&&<>
-        <label className={ui.label}>PIN ruang (5–12 digit angka)<input className={ui.input} {...pinInput} autoComplete="new-password" autoFocus value={draft.pin} onChange={event=>setDraft({...draft,pin:event.target.value.replace(/\D/g,'')})}/></label>
+        <label className={ui.label}>PIN ruang (5–12 digit angka)<PasswordInput what="PIN" {...pinInput} autoComplete="new-password" autoFocus value={draft.pin} onChange={event=>setDraft({...draft,pin:event.target.value.replace(/\D/g,'')})}/></label>
         <p className={ui.muted}>Bagikan PIN ini hanya kepada orang yang boleh mengunduh isi ruang.</p>
       </>}
       {step===2&&room&&<>

@@ -3,7 +3,7 @@ import {useState,type FormEvent} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {toolsRequest} from '@/lib/tools/client'
 import {useOffice} from '@/app/office/ui/shell'
-import {EmptyState,SidePanel,Skeleton,Spinner,Toolbar,ui} from '@/app/office/ui'
+import {EmptyState,PasswordInput,SidePanel,Skeleton,Spinner,Toolbar,ui} from '@/app/office/ui'
 import {AI_PROVIDERS,type AiProvider} from '@/lib/office/ai-core'
 import s from './ai-settings.module.css'
 
@@ -57,7 +57,7 @@ function Connection({settings,onSaved}:{settings:Settings|null;onSaved(view:View
     <label className={ui.label}>Format API<select className={ui.input} value={form.provider} onChange={event=>provider(event.target.value as AiProvider)}>{AI_PROVIDERS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
     <label className={`${ui.label} ${s.wide}`}>Endpoint<input className={ui.input} type="url" required maxLength={500} value={form.endpoint} onChange={event=>setForm({...form,endpoint:event.target.value})}/><span className={ui.muted}>Alamat https lengkap. Tulis {'{model}'} bila nama model ada di alamat.</span></label>
     <label className={ui.label}>Model<input className={ui.input} required maxLength={200} value={form.model} onChange={event=>setForm({...form,model:event.target.value})}/></label>
-    <label className={ui.label}>API key<input className={ui.input} type="password" autoComplete="off" maxLength={1000} required={!settings} placeholder={settings?'Tersimpan — kosongkan jika tetap':''} value={form.api_key} onChange={event=>setForm({...form,api_key:event.target.value})}/></label>
+    <label className={ui.label}>API key<PasswordInput what="API key" autoComplete="off" maxLength={1000} required={!settings} placeholder={settings?'Tersimpan — kosongkan jika tetap':''} value={form.api_key} onChange={event=>setForm({...form,api_key:event.target.value})}/></label>
     {error&&<p className={`${ui.error} ${s.wide}`} role="alert">{error}</p>}
     {notice&&<p className={`${ui.success} ${s.wide}`} role="status">{notice}</p>}
     <div className={s.actions}>

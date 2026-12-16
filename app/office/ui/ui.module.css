@@ -66,3 +66,9 @@ button.row{width:100%;border-left:0;border-right:0;border-top:0;background:trans
 .form{display:grid;gap:10px}
 .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .check{display:flex;align-items:center;gap:8px;font-size:13px}
+.password{position:relative;display:block}
+.password>input{width:100%;padding-right:40px}
+.eye{position:absolute;top:50%;right:4px;transform:translateY(-50%);display:grid;place-items:center;width:32px;height:28px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--suite-muted);cursor:pointer}
+.eye:hover{color:var(--suite-ink);background:var(--suite-hover)}
+.eye:focus-visible{outline:2px solid var(--suite-accent);outline-offset:1px}
+@media(pointer:coarse){.eye{width:40px;height:40px}.password>input{padding-right:46px}}

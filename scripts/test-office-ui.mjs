@@ -30,3 +30,8 @@ assert.match(tabs,/role="tablist"/);assert.match(tabs,/aria-selected="true"[^>]*
 assert.ok(r(ui.Toolbar,{title:'Ruang berkas'}).includes('Ruang berkas'))
 assert.equal(r(ui.Modal,{title:'Tambah',open:false,onClose(){}},'x'),'')
 assert.match(r(ui.Modal,{title:'Tambah',open:true,onClose(){}},'x'),/<dialog/)
+// password and PIN fields start hidden with an eye toggle that names what it reveals
+const pw=r(ui.PasswordInput,{what:'PIN',id:'pin-x',value:'',onChange(){}})
+assert.match(pw,/<input[^>]*id="pin-x"[^>]*type="password"|<input[^>]*type="password"[^>]*id="pin-x"/)
+assert.match(pw,/<button[^>]*type="button"[^>]*aria-controls="pin-x"[^>]*aria-pressed="false"[^>]*aria-label="Tampilkan PIN"/)
+assert.match(r(ui.PasswordInput,{value:'',onChange(){}}),/aria-label="Tampilkan kata sandi"/)

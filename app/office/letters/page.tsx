@@ -5,7 +5,7 @@ import {toolsRequest,ToolsRequestError} from '@/lib/tools/client'
 import type {AccessTag,DocumentTemplate} from '@/lib/documents/types'
 import {DocumentAccess,type DocumentGrant} from './document-access'
 import {TemplateForm} from './template-form'
-import {EmptyState,SidePanel,Skeleton,Toolbar,ui} from '@/app/office/ui'
+import {EmptyState,PasswordInput,SidePanel,Skeleton,Toolbar,ui} from '@/app/office/ui'
 import styles from './documents.module.css'
 
 const json=(body:unknown,method='PATCH'):RequestInit=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -34,7 +34,7 @@ function Settings({onChanged}:{onChanged:()=>void}){
   return <>
     {error&&<p role="alert" className={ui.error}>{error}</p>}{notice&&<p role="status" className={ui.success}>{notice}</p>}
     <form onSubmit={event=>{event.preventDefault();changePin()}}>
-      <label className={ui.label}>PIN baru (5–12 digit angka)<input className={ui.input} type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{5,12}" minLength={5} maxLength={12} required value={pin} onChange={event=>setPin(event.target.value)}/></label>
+      <label className={ui.label}>PIN baru (5–12 digit angka)<PasswordInput what="PIN" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{5,12}" minLength={5} maxLength={12} required value={pin} onChange={event=>setPin(event.target.value)}/></label>
       <button className={ui.button} disabled={busy||!tag}>Ganti PIN</button>
       {!tag&&<p className={ui.muted}>Kelompok akses belum ada. Jalankan skrip penyiapan terlebih dahulu.</p>}
     </form>
