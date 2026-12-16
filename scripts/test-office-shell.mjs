@@ -15,7 +15,7 @@ assert.ok(hrefs({account:true,suiteAdmin:true}).includes('/office/settings/users
 
 let pathname='/office/files',tools={context:null,loading:false,error:'',workspaceId:'',setWorkspaceId(){},reload(){}}
 const shell=loadSuiteModule('app/office/ui/shell.tsx',{
-  'next/link':{default:({children,prefetch,...props})=>React.createElement('a',props,children),__esModule:true},
+  'next/link':{default:({children,...props})=>{delete props.prefetch;return React.createElement('a',props,children)},__esModule:true},
   'next/navigation':{usePathname:()=>pathname,useRouter:()=>({replace(){},refresh(){}})},
   '@phosphor-icons/react':icons,
   '@/lib/tools/client':{useTools:()=>tools,toolsRequest:async()=>({})},

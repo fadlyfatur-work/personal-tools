@@ -9,6 +9,7 @@ for (const unsafe of ['https://evil.test', '//evil.test', '/\\evil.test', '/%2f%
 }
 assert.equal(policy.safeToolsReturn('/documents/admin?tab=tags'), '/documents/admin?tab=tags')
 assert.equal(policy.safeToolsReturn('/monitoring'), '/monitoring')
+for (const path of ['/office/letters?surat=surat_tugas', '/office/files', '/office/settings/users']) assert.equal(policy.safeToolsReturn(path), path, path)
 assert.equal(policy.safeToolsReturn('/tools/users'), '/tools/users')
 assert.equal(policy.safeToolsReturn('/tools/workspaces'), '/tools/workspaces')
 assert.equal(policy.safeToolsReturn('/tools/invitation?token=test-invitation'), '/tools/invitation?token=test-invitation')

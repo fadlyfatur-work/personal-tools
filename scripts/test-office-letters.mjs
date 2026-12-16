@@ -7,7 +7,7 @@ import {loadSuiteModule} from './helpers/load-suite-module.mjs'
 
 const h=React.createElement
 const anyIcon=new Proxy({},{get:(t,k)=>k==='__esModule'?false:()=>null})
-const link={default:({children,prefetch,...props})=>h('a',props,children),__esModule:true}
+const link={default:({children,...props})=>{delete props.prefetch;return h('a',props,children)},__esModule:true}
 const client={toolsRequest:async()=>[],ToolsRequestError:class extends Error{},useTools:()=>tools}
 let tools={context:null,loading:false,error:'',workspaceId:'',setWorkspaceId(){},reload(){}}
 

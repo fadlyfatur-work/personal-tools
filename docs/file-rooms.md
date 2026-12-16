@@ -1,9 +1,9 @@
 # Ruang berkas
 
-Penyimpanan berkas dan tautan per ruang, dilindungi PIN. Terpisah dari generator surat (`/documents`).
+Penyimpanan berkas dan tautan per ruang, dilindungi PIN. Terpisah dari generator surat (`/office/letters`).
 
-- Pengguna: `/files` (satu halaman, tanpa pindah halaman) → pilih ruang → masukkan PIN → unduh berkas atau buka tautan. Tanpa akun. Akses berlaku 8 jam (cookie `file_room_<id>`).
-- Admin (`is_template_admin`), di halaman yang sama `/files`: buat ruang + PIN (5–12 digit), unggah berkas (maks. 50 MB), simpan tautan http(s), cabut/ganti PIN, nonaktifkan, hapus ruang.
+- Pengguna: `/office/files` (satu halaman, tanpa pindah halaman) → pilih ruang → masukkan PIN → unduh berkas atau buka tautan. Tanpa akun. Akses berlaku 8 jam (cookie `file_room_<id>`).
+- Admin (`is_template_admin`), di halaman yang sama `/office/files`: buat ruang + PIN (5–12 digit), unggah berkas (maks. 50 MB), simpan tautan http(s), cabut/ganti PIN, nonaktifkan, hapus ruang.
 - Ganti PIN, cabut PIN, atau nonaktifkan ruang langsung mengakhiri semua akses yang terbuka (`access_version`).
 - Admin bisa membuka isi ruang tanpa PIN lewat rute publik.
 

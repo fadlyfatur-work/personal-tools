@@ -1,5 +1,5 @@
 'use client'
-import {createContext,useContext,useRef,useState,useSyncExternalStore,type ReactNode} from 'react'
+import {Fragment,createContext,useContext,useRef,useState,useSyncExternalStore,type ReactNode} from 'react'
 import Link from 'next/link'
 import {usePathname,useRouter} from 'next/navigation'
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query'
@@ -33,9 +33,16 @@ export function RequireAccount({feature,children}:{feature:string;children:React
   return <>{children}</>
 }
 
+export const officeScope=(tools:{context:{userId:string}|null;workspaceId:string})=>`${tools.context?.userId??'guest'}:${tools.workspaceId||''}`
+const newClient=()=>new QueryClient({defaultOptions:{queries:{staleTime:30_000,refetchOnWindowFocus:true}}})
+
 export function OfficeShell({children}:{children:ReactNode}){
   const tools=useTools()
-  const [queryClient]=useState(()=>new QueryClient({defaultOptions:{queries:{staleTime:30_000,refetchOnWindowFocus:true}}}))
+  // Query keys carry the workspace but not the user, so each account+workspace scope gets a fresh cache and remounted pages.
+  const scope=officeScope(tools)
+  const [client,setClient]=useState(()=>({scope,queryClient:newClient()}))
+  if(client.scope!==scope)setClient({scope,queryClient:newClient()})
+  const queryClient=client.queryClient
   const pathname=usePathname(),router=useRouter()
   const collapsed=useSyncExternalStore(subscribeCollapsed,()=>window.localStorage.getItem(COLLAPSED)==='1',()=>false)
   const [menuOpen,setMenuOpen]=useState(false),[leaving,setLeaving]=useState(false)
@@ -78,7 +85,7 @@ export function OfficeShell({children}:{children:ReactNode}){
               </div>
             </div>
           </aside>
-          <main id="office-content" className={s.main} data-bottom-nav={account||undefined} tabIndex={-1}>{children}</main>
+          <main id="office-content" className={s.main} data-bottom-nav={account||undefined} tabIndex={-1}><Fragment key={scope}>{children}</Fragment></main>
           {account&&<nav className={s.bottomNav} aria-label="Navigasi cepat Office"><ul>{OFFICE_ITEMS.map(item=>{const ItemIcon=icons[item.icon];return <li key={item.href}><Link href={item.href} aria-current={isCurrent(pathname,item.href)?'page':undefined}><ItemIcon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>})}</ul></nav>}
         </div>
       </QueryClientProvider>
