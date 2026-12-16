@@ -51,5 +51,5 @@ assert.equal(note.meetingDirty(start,{...start,description:'PEMBAHASAN\nisi'}),t
   assert.ok(!/<Modal\b/.test(src),'no modal for meeting notes')
   assert.ok(/<section className=\{m\.editor\}[^>]*aria-labelledby/.test(src),'inline labelled section')
   const css=fs.readFileSync('app/office/meetings/meetings.module.css','utf8')
-  assert.match(css,/\.notepad\{[^}]*min-height:max\(420px,calc\(100dvh - \d+px\)\)/)
+  assert.match(css,/textarea\.notepad\{[^}]*min-height:max\(420px,calc\(100dvh - \d+px\)\)/)
 }
