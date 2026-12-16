@@ -77,3 +77,11 @@ export function extractText(provider: AiProvider, body: Json): string {
   if (provider === 'anthropic') return b.content?.filter(part => part.type === 'text').map(part => part.text ?? '').join('') ?? ''
   return b.choices?.[0]?.message?.content ?? ''
 }
+
+// The provider's own error text (Gemini, OpenAI and Anthropic all use error.message), cut short and with the key masked.
+export function providerReason(body: unknown, apiKey: string) {
+  const first = Array.isArray(body) ? body[0] : body
+  const message = (first as { error?: { message?: unknown } } | null)?.error?.message
+  if (typeof message !== 'string') return ''
+  return (apiKey ? message.replaceAll(apiKey, '[key]') : message).replace(/\s+/g, ' ').trim().slice(0, 300)
+}

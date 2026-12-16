@@ -63,3 +63,9 @@ assert.equal(ai.keyRequiredFor('https://api.openai.com/v1','https://evil.example
   const route=fs.readFileSync('app/api/office/admin/ai/route.ts','utf8');assert.match(route,/'custom'\]\)/);assert.match(route,/name: z\.string\(\)/)
   const form=fs.readFileSync('app/office/settings/ai/ai-settings.tsx','utf8');assert.match(form,/form\.provider==='custom'&&<label[^>]*>Nama API/)
 }
+// a rejected call names the provider's reason, short and without the key
+assert.equal(ai.providerReason({error:{code:400,message:'API key not valid. Please pass a valid API key.',status:'INVALID_ARGUMENT'}},'k-123'),'API key not valid. Please pass a valid API key.')
+assert.equal(ai.providerReason({error:{message:'bad key k-123 sent'}},'k-123'),'bad key [key] sent')
+assert.equal(ai.providerReason([{error:{message:'models/x is not found'}}],'k'),'models/x is not found','Gemini may wrap the error in an array')
+assert.equal(ai.providerReason({error:{message:'x'.repeat(500)}},'k').length,300)
+assert.equal(ai.providerReason('nope','k'),'')

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { ToolsError } from '@/lib/tools/server'
-import { AI_FEATURES, buildRequest, composePrompt, extractText, openKey, promptFor, sealKey, aiSettingsError, keyRequiredFor, validEndpoint, type AiConnection, type AiFeature, type AiProvider } from './ai-core'
+import { AI_FEATURES, buildRequest, composePrompt, extractText, openKey, promptFor, sealKey, aiSettingsError, keyRequiredFor, providerReason, validEndpoint, type AiConnection, type AiFeature, type AiProvider } from './ai-core'
 
 // OFFICE_AI_SECRET is optional; the key is derived per purpose, so sharing the documents secret is safe.
 function secret() {
@@ -61,7 +61,10 @@ async function call(content: string) {
   const request = buildRequest(data as AiConnection, apiKey, content)
   const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: JSON.stringify(request.body), signal: AbortSignal.timeout(45000), cache: 'no-store', redirect: 'error' }).catch(() => null)
   if (response?.status === 429) throw new ToolsError(429, 'Kuota AI habis. Coba lagi nanti.', 'RATE_LIMITED')
-  if (!response?.ok) throw new ToolsError(502, `Layanan AI menolak permintaan${response ? ` (${response.status})` : ''}. Periksa Pengaturan AI.`, 'AI_FAILED')
+  if (!response?.ok) {
+    const reason = response ? providerReason(await response.json().catch(() => null), apiKey) : ''
+    throw new ToolsError(502, `Layanan AI menolak permintaan${response ? ` (${response.status})` : ''}${reason ? `: ${reason}` : ''}. Periksa Pengaturan AI.`, 'AI_FAILED')
+  }
   const text = extractText((data as AiConnection).provider, await response.json().catch(() => ({})))
   if (!text.trim()) throw new ToolsError(502, 'AI tidak mengembalikan teks. Coba lagi.', 'AI_FAILED')
   return text
