@@ -1,37 +1,82 @@
 'use client'
 import Link from 'next/link'
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { RequireAccount } from '@/app/office/ui/shell'
-import { Toolbar, ui } from '@/app/office/ui'
+import { EmptyState, Modal, SearchBox, SidePanel, Skeleton, Toolbar, ui } from '@/app/office/ui'
 import { Field, InventoryForms, PairFields, localTime, statusNames, styles, time, useOperations } from '@/lib/operations/client'
 import type { Deployment, Inventory } from '@/lib/operations/types'
+import m$ from '../monitoring/monitoring.module.css'
+
+const STATUSES = ['planned', 'in_progress', 'succeeded', 'failed', 'cancelled']
+const tone: Record<string, string> = { succeeded: 'healthy', failed: 'failed', in_progress: 'recovering', planned: 'unknown', cancelled: 'unknown' }
+function setParam(id: string | null) {
+  const url = new URL(window.location.href)
+  if (id) url.searchParams.set('deployment', id); else url.searchParams.delete('deployment')
+  window.history.replaceState(null, '', url)
+}
 
 export default function DeploymentsPage() {
+  return <RequireAccount feature="Change Tracker"><Deployments /></RequireAccount>
+}
+
+function Deployments() {
   const [cursor, setCursor] = useState('')
   const ops = useOperations<Inventory>('/api/deployments' + cursor)
-  return <RequireAccount feature="Change Tracker"><Toolbar title="Change Tracker"/><div className={ui.page}>
-    <div className={styles.actions}><Link className={styles.secondary} href="/office/monitoring">Buka Health Dashboard</Link><button className={styles.secondary} onClick={ops.refresh} disabled={ops.loading}>Muat ulang</button></div>
-    {ops.error && <p className={styles.error} role="alert">{ops.error}</p>}{ops.notice && <p className={styles.notice} role="status">{ops.notice}</p>}{ops.loading && <p role="status">Memuat riwayat…</p>}
-    {ops.data && <><DeploymentWorkspace key={ops.identity} ops={ops} data={ops.data}/><div className={styles.actions}>{cursor && <button className={styles.secondary} disabled={ops.loading} onClick={() => setCursor('')}>Kembali ke catatan terbaru</button>}{ops.data.nextCursor && <button className={styles.secondary} disabled={ops.loading} onClick={() => setCursor(ops.data!.nextCursor!)}>Lihat catatan lebih lama</button>}</div></>}
-  </div></RequireAccount>
-}
-function DeploymentWorkspace({ ops, data }: { ops: ReturnType<typeof useOperations<Inventory>>; data: Inventory }) {
-  const [edit, setEdit] = useState<Deployment | null>(null), [service, setService] = useState(''), [environment, setEnvironment] = useState(''), [status, setStatus] = useState(''), [query, setQuery] = useState(''), [from, setFrom] = useState(''), [to, setTo] = useState('')
-  const rows = data.deployments.filter(d => (!service || d.service_id === service) && (!environment || d.environment_id === environment) && (!status || d.status === status) && (!query || `${d.version} ${d.performer} ${d.changelog}`.toLocaleLowerCase('id').includes(query.toLocaleLowerCase('id'))) && (!from || Date.parse(d.deployed_at) >= Date.parse(`${from}T00:00:00+07:00`)) && (!to || Date.parse(d.deployed_at) <= Date.parse(`${to}T23:59:59+07:00`)))
-  const label = (d: Deployment) => `${data.services.find(s => s.id === d.service_id)?.name || 'Layanan'} / ${data.environments.find(e => e.id === d.environment_id)?.name || 'Environment'}`
+  const [query, setQuery] = useState(''), [service, setService] = useState(''), [status, setStatus] = useState('')
+  const [selected, setSelected] = useState<string | null>(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('deployment'))
+  const [form, setForm] = useState<'new' | 'edit' | null>(null)
+  const open = (id: string | null) => { setSelected(id); setParam(id) }
+  const close = useCallback(() => { setSelected(null); setParam(null) }, [])
+  const data = ops.data
+  const current = data?.deployments.find(d => d.id === selected) ?? null
+  useEffect(() => { if (data && selected && !current) setParam(null) }, [data, selected, current])
+  const q = query.trim().toLocaleLowerCase('id')
+  const rows = (data?.deployments ?? []).filter(d => (!service || d.service_id === service) && (!status || d.status === status) && (!q || `${d.version} ${d.performer} ${d.changelog}`.toLocaleLowerCase('id').includes(q)))
+  const label = (d: Deployment) => `${data?.services.find(s => s.id === d.service_id)?.name || 'Layanan'} / ${data?.environments.find(e => e.id === d.environment_id)?.name || 'Environment'}`
   return <>
-    <p className={styles.notice}>Aplikasi ini hanya mencatat deployment dan rollback. Operasi infrastruktur dilakukan melalui prosedur Anda.</p>
-    {ops.writable && <><InventoryForms data={data} save={ops.write} saving={ops.saving}/><details className={styles.panel} open={!!edit || undefined}><summary>{edit ? 'Sunting catatan deployment' : 'Catat deployment'}</summary>{!data.environments.length ? <p className={styles.empty}>Tambahkan layanan dan environment terlebih dahulu.</p> : <ReleaseForm key={edit?.id || 'new'} data={data} edit={edit} save={ops.write} saving={ops.saving} done={() => setEdit(null)}/>}</details></>}
-    <section className={styles.panel}><h2>Timeline perubahan</h2><PairFields data={data} service={service} setService={setService} environment={environment} setEnvironment={setEnvironment}/><div className={styles.grid}>
-      <Field label="Cari versi, PIC, atau perubahan"><input className={styles.input} value={query} onChange={e => setQuery(e.target.value)}/></Field><Field label="Status"><select className={styles.input} value={status} onChange={e => setStatus(e.target.value)}><option value="">Semua status</option>{['planned','in_progress','succeeded','failed','cancelled'].map(s => <option key={s} value={s}>{statusNames[s]}</option>)}</select></Field>
-      <Field label="Dari tanggal (WIB)"><input className={styles.input} type="date" value={from} onChange={e => setFrom(e.target.value)}/></Field><Field label="Sampai tanggal (WIB)"><input className={styles.input} type="date" value={to} onChange={e => setTo(e.target.value)}/></Field></div>
-      <p className={styles.muted}>Menampilkan paling banyak 200 catatan per halaman dan 300 rollback terkait. Filter berlaku pada halaman yang dimuat. Gunakan tombol catatan lebih lama untuk menelusuri riwayat.</p>
-      {!rows.length ? <p className={styles.empty}>{data.deployments.length ? 'Tidak ada catatan yang sesuai filter.' : 'Belum ada deployment. Catat release pertama setelah layanan dan environment tersedia.'}</p> : <ol className={styles.list}>{rows.map(d => <li key={d.id} id={`release-${d.id}`}><div className={styles.row}><h3>{d.version} · {label(d)}</h3><strong>{statusNames[d.status]}</strong></div><p className={styles.muted}>{time(d.deployed_at)} · PIC {d.performer}</p><p style={{whiteSpace:'pre-wrap'}}>{d.changelog || 'Tidak ada rincian perubahan.'}</p>
-      <details><summary>Konfigurasi, bukti, dan rencana rollback</summary><p style={{whiteSpace:'pre-wrap'}}>Konfigurasi: {d.configuration_notes || 'Tidak dicatat.'}</p><p style={{whiteSpace:'pre-wrap'}}>Rencana rollback: {d.rollback_plan || 'Belum dicatat.'}</p>{d.evidence_url && <a className={styles.secondary} href={d.evidence_url} target="_blank" rel="noreferrer">Buka bukti</a>}</details>
-      <div className={styles.actions}>{ops.writable && <button className={styles.secondary} onClick={() => { setEdit(d); window.scrollTo({ top: 0, behavior: 'instant' }) }}>Sunting catatan</button>}<Link className={styles.secondary} href={`/office/monitoring?service=${d.service_id}&environment=${d.environment_id}`}>Lihat monitoring pasangan ini</Link></div>
-      <details><summary>Riwayat rollback ({data.rollbacks.filter(r => r.deployment_id === d.id).length})</summary>{data.rollbacks.filter(r => r.deployment_id === d.id).map(r => <div key={r.id}><p><strong>Target {r.target_version} · {statusNames[r.status]}</strong><br/>{time(r.performed_at)} · {r.performer}</p><p style={{whiteSpace:'pre-wrap'}}>{r.result}</p></div>)}{ops.writable && <RollbackForm deployment={d.id} save={ops.write} saving={ops.saving}/>}</details>
-      </li>)}</ol>}
-    </section>
+    <Toolbar title="Change Tracker">
+      <SearchBox label="Cari versi, PIC, atau perubahan" value={query} onChange={setQuery} />
+      {!!data?.services.length && <select className={ui.input} aria-label="Filter layanan" value={service} onChange={e => setService(e.target.value)}><option value="">Semua layanan</option>{data.services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+      <select className={ui.input} aria-label="Filter status" value={status} onChange={e => setStatus(e.target.value)}><option value="">Semua status</option>{STATUSES.map(s => <option key={s} value={s}>{statusNames[s]}</option>)}</select>
+      {ops.writable && <button type="button" className={ui.button} onClick={() => setForm('new')}>Catat deployment</button>}
+    </Toolbar>
+    <div className={m$.split}>
+      <div className={m$.main}>
+        {ops.error && <div className={ui.page}><p className={ui.error} role="alert">{ops.error}</p></div>}
+        {ops.notice && <div className={ui.page}><p className={ui.success} role="status">{ops.notice}</p></div>}
+        {!data && !ops.error ? <Skeleton rows={8} /> : data && (!rows.length ? <EmptyState title={data.deployments.length ? 'Tidak ada catatan yang sesuai filter.' : 'Belum ada deployment. Catat release pertama agar riwayat perubahan bisa ditelusuri.'} action={!data.deployments.length && ops.writable ? <button type="button" className={ui.button} onClick={() => setForm('new')}>Catat deployment</button> : undefined} />
+          : rows.map(d => <button key={d.id} type="button" className={`${ui.row} ${m$.row}`} aria-current={d.id === selected || undefined} onClick={() => open(d.id)}>
+            <span className={m$.dot} data-state={tone[d.status]} title={statusNames[d.status]} />
+            <span className={m$.name}>{d.version}<small>{label(d)} · {d.performer}</small></span>
+            <span className={ui.muted}>{time(d.deployed_at)}</span>
+          </button>))}
+        {data && (cursor || data.nextCursor) && <div className={ui.page}>{cursor && <button className={ui.secondary} disabled={ops.loading} onClick={() => setCursor('')}>Kembali ke catatan terbaru</button>} {data.nextCursor && <button className={ui.secondary} disabled={ops.loading} onClick={() => setCursor(data.nextCursor!)}>Lihat catatan lebih lama</button>}</div>}
+      </div>
+      <SidePanel title={current ? `${current.version} · ${statusNames[current.status]}` : 'Deployment'} open={Boolean(current)} onClose={close}>
+        {current && data && <>
+          <p className={ui.muted}>{label(current)} · {time(current.deployed_at)} · PIC {current.performer}</p>
+          <dl className={m$.facts}>
+            <dt>Perubahan</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{current.changelog || 'Tidak dicatat.'}</dd>
+            <dt>Konfigurasi</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{current.configuration_notes || 'Tidak dicatat.'}</dd>
+            <dt>Rollback</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{current.rollback_plan || 'Belum dicatat.'}</dd>
+          </dl>
+          <div className={m$.actions}>
+            {ops.writable && <button type="button" className={ui.secondary} onClick={() => setForm('edit')}>Sunting</button>}
+            {current.evidence_url && <a className={ui.ghost} href={current.evidence_url} target="_blank" rel="noreferrer">Buka bukti</a>}
+            <Link className={ui.ghost} href={`/office/monitoring?service=${current.service_id}&environment=${current.environment_id}`}>Lihat monitoring</Link>
+          </div>
+          <h3 className={m$.sub}>Riwayat rollback</h3>
+          {(() => { const list = data.rollbacks.filter(r => r.deployment_id === current.id); return !list.length ? <p className={ui.muted}>Belum ada rollback.</p> : <ul className={m$.history}>{list.map(r => <li key={r.id}><strong>{r.target_version}</strong>{statusNames[r.status]} · {time(r.performed_at)} · {r.performer}<span className={ui.muted} style={{ whiteSpace: 'pre-wrap', flexBasis: '100%' }}>{r.result}</span></li>)}</ul> })()}
+          {ops.writable && <details><summary className={ui.label}>Catat rollback</summary><RollbackForm key={current.id} deployment={current.id} save={ops.write} saving={ops.saving} /></details>}
+        </>}
+      </SidePanel>
+    </div>
+    <Modal title={form === 'edit' ? 'Sunting catatan deployment' : 'Catat deployment'} open={Boolean(form) && Boolean(data)} wide busy={ops.saving} onClose={() => setForm(null)}>
+      {form && data && <>
+        {ops.writable && <InventoryForms data={data} save={ops.write} saving={ops.saving} />}
+        {data.environments.length ? <ReleaseForm key={form === 'edit' ? current?.id : 'new'} data={data} edit={form === 'edit' ? current : null} save={ops.write} saving={ops.saving} done={() => setForm(null)} /> : <p className={ui.muted}>Tambahkan layanan dan environment di atas terlebih dahulu.</p>}
+      </>}
+    </Modal>
   </>
 }
 function ReleaseForm({ data, edit, save, saving, done }: { data: Inventory; edit: Deployment | null; save: (v: unknown) => Promise<boolean>; saving: boolean; done: () => void }) {

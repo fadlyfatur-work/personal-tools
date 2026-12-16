@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { toolsRequest } from '@/lib/tools/client'
+import { Skeleton, Toolbar } from '@/app/office/ui'
 import styles from './documents.module.css'
 export type DocumentGrant = { tag: { id: string; name: string; kind: string } | null; admin: boolean; userId?: string | null; expiresAt?: number }
 const grantScope = (access: DocumentGrant) => `${access.userId || 'pin'}:${access.admin ? 'admin' : 'public'}:${access.tag?.id || ''}`
@@ -55,7 +56,7 @@ export function DocumentAccess({ children }: { children: (access: DocumentGrant,
   }, [])
   function cancelChange() { setChangingPin(false); setPin(''); setShowPin(false); setError('') }
   function pinForm(changing: boolean) {
-    return <section className={`${styles.panel} ${styles.accessPanel}`}>
+    return <><Toolbar title="Generator surat" /><div className={`${styles.page} ${styles.embedded}`}><section className={`${styles.panel} ${styles.accessPanel}`}>
       <h2>{changing ? 'Ganti koleksi dokumen' : 'Buka generator surat'}</h2><p className={styles.help}>{changing ? 'Masukkan PIN kelompok lain. Koleksi dan isian saat ini tetap tersedia sampai PIN baru berhasil diperiksa.' : 'Masukkan PIN dari pengelola. Akun tidak diperlukan.'}</p>
       <form onSubmit={event => { event.preventDefault(); void unlock() }}>
         <label className={styles.label} htmlFor="documents-pin">{changing ? 'PIN kelompok baru' : 'PIN generator surat'}</label>
@@ -65,9 +66,9 @@ export function DocumentAccess({ children }: { children: (access: DocumentGrant,
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={styles.actions}><button className={styles.button} disabled={busy}>{busy ? 'Memeriksa PIN…' : changing ? 'Buka koleksi baru' : 'Buka surat'}</button>{changing ? <button type="button" className={styles.secondary} disabled={busy} onClick={cancelChange}>Batal ganti PIN</button> : null}</div>
       </form>
-    </section>
+    </section></div></>
   }
-  if (checking) return <p role="status" className={styles.panel}>Memeriksa akses dokumen…</p>
+  if (checking) return <><Toolbar title="Generator surat" /><Skeleton rows={4} /></>
   // eslint-disable-next-line react-hooks/refs -- lock touches refs only when the Kunci button is clicked
   if (access?.tag || access?.admin) return <div key={grantScope(access)}>{children(access, reset, lock)}</div>
   return pinForm(false)
