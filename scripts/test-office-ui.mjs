@@ -40,3 +40,8 @@ assert.match((await import("node:fs")).readFileSync("app/office/ui/index.tsx","u
 { const css=(await import('node:fs')).readFileSync('app/office/ui/ui.module.css','utf8');assert.match(css,/\.panelWide\{width:min\(640px,100%\)\}/)
   const ai=(await import('node:fs')).readFileSync('app/office/settings/ai/ai-settings.module.css','utf8');assert.match(ai,/textarea\.prompt\{min-height:max\(320px,calc\(100dvh - \d+px\)\)/)
   assert.match((await import('node:fs')).readFileSync('app/office/settings/ai/ai-settings.tsx','utf8'),/<SidePanel [^>]*wide/) }
+// SidePanel focuses itself once when opened; a new onClose each render must not pull focus out of a field
+{ const src=(await import('node:fs')).readFileSync('app/office/ui/index.tsx','utf8')
+  const body=src.slice(src.indexOf('export function SidePanel'),src.indexOf('export function',src.indexOf('export function SidePanel')+10))
+  assert.ok(!/\},\[open,onClose\]\)/.test(body),'focus effect does not depend on onClose')
+  assert.match(body,/ref\.current\?\.focus\(\)[\s\S]*?\},\[open\]\)/,'focus runs when open changes only') }

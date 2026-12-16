@@ -40,13 +40,16 @@ export function SidePanel({title,open,onClose,wide=false,children}:{title:ReactN
   const id=useId()
   const ref=useRef<HTMLElement>(null)
   useReturnFocus(open)
+  // Callers often pass a new onClose each render; keep it in a ref so typing (a re-render) never re-runs the focus below.
+  const close=useRef(onClose)
+  useEffect(()=>{close.current=onClose})
   useEffect(()=>{
     if(!open)return
     ref.current?.focus()
-    const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!(event.target as HTMLElement)?.closest?.('dialog'))onClose()}
+    const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!(event.target as HTMLElement)?.closest?.('dialog'))close.current()}
     document.addEventListener('keydown',onKey)
     return()=>document.removeEventListener('keydown',onKey)
-  },[open,onClose])
+  },[open])
   if(!open)return null
   return <aside ref={ref} className={wide?`${s.panel} ${s.panelWide}`:s.panel} role="dialog" aria-modal="false" aria-labelledby={id} tabIndex={-1}>
     <header className={s.panelHead}><h2 id={id}>{title}</h2><button type="button" className={s.ghost} onClick={onClose} aria-label="Tutup panel">×</button></header>
