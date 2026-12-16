@@ -89,3 +89,17 @@ export function providerReason(body: unknown, apiKey: string) {
   if (typeof message !== 'string') return ''
   return (apiKey ? message.replaceAll(apiKey, '[key]') : message).replace(/\s+/g, ' ').trim().slice(0, 300)
 }
+
+// Prompts per feature: the built-in one plus admin-made ones; at most one admin-made prompt is active.
+export const MAX_PROMPTS_PER_FEATURE = 20
+export type PromptVariant = { id: string; name: string; prompt: string; active: boolean; updated_at: string }
+export type PromptItem = { id: string | null; name: string; prompt: string; active: boolean; builtin: boolean; updated_at: string | null }
+
+export function activePrompt(feature: AiFeature, variants: PromptVariant[]) {
+  return promptFor(feature, variants.find(row => row.active)?.prompt)
+}
+
+export function promptList(feature: AiFeature, variants: PromptVariant[]): PromptItem[] {
+  const builtin: PromptItem = { id: null, name: 'Bawaan', prompt: AI_FEATURES[feature].defaultPrompt, active: !variants.some(row => row.active), builtin: true, updated_at: null }
+  return [builtin, ...variants.map(row => ({ ...row, builtin: false }))]
+}

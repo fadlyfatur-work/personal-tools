@@ -79,3 +79,40 @@ assert.equal(ai.providerReason('nope','k'),'')
   assert.equal(ai.extractText('gemini',{object:'interaction',status:'completed',steps:[{type:'thought',summary:[{type:'text',text:'pikir'}]},{type:'model_output',content:[{type:'text',text:'O'},{type:'text',text:'K'}]}]}),'OK')
   assert.equal(ai.extractText('gemini',{candidates:[{content:{parts:[{text:'lama'}]}}]}),'lama','generateContent still works')
 }
+// several prompts per feature; the admin marks one active, otherwise the built-in prompt is used
+{
+  const fs=await import('node:fs')
+  const def=ai.AI_FEATURES.meeting_tidy.defaultPrompt
+  const rows=[{id:'a',name:'Ringan',prompt:'P-ringan',active:false,updated_at:'t1'},{id:'b',name:'Notulen',prompt:'P-notulen',active:true,updated_at:'t2'}]
+  assert.equal(ai.activePrompt('meeting_tidy',rows),'P-notulen')
+  assert.equal(ai.activePrompt('meeting_tidy',rows.map(r=>({...r,active:false}))),def,'no active row falls back to built-in')
+  const list=plain(ai.promptList('meeting_tidy',rows))
+  assert.deepEqual(list.map(i=>[i.id,i.name,i.active,i.builtin]),[[null,'Bawaan',false,true],['a','Ringan',false,false],['b','Notulen',true,false]])
+  assert.equal(plain(ai.promptList('meeting_tidy',[]))[0].active,true,'built-in is active when nothing else is')
+  assert.equal(ai.MAX_PROMPTS_PER_FEATURE,20)
+  const sql=fs.readFileSync('supabase/migrations/202612160002_office_ai_prompt_variants.sql','utf8')
+  assert.match(sql,/create table if not exists public\.office_ai_prompt_variants/)
+  assert.match(sql,/create unique index if not exists [a-z_]+ on public\.office_ai_prompt_variants \(feature\) where active/)
+  assert.match(sql,/insert into public\.office_ai_prompt_variants[\s\S]*from public\.office_ai_prompts/,'old custom prompts carried over')
+  assert.match(sql,/revoke all on public\.office_ai_prompt_variants from anon, authenticated/)
+  const route=fs.readFileSync('app/api/office/admin/ai/route.ts','utf8')
+  for(const t of ['prompt_save','prompt_delete','prompt_activate'])assert.ok(route.includes(`z.literal('${t}')`),t)
+  const server=fs.readFileSync('lib/office/ai.ts','utf8')
+  assert.ok(!server.includes("from('office_ai_prompts')"),'old single-prompt table no longer read')
+  assert.match(server,/office_ai_prompt_variants'\)\.select\('prompt'\)\.eq\('feature', feature\)\.eq\('active', true\)/)
+}
+// side panel: radio picks the active prompt, built-in is read-only (duplicate to edit), custom ones edit name + text
+{
+  const React=(await import('react')).default,{renderToStaticMarkup}=await import('react-dom/server')
+  const page=loadSuiteModule('app/office/settings/ai/ai-settings.tsx',{'@/lib/tools/client':{toolsRequest:async()=>({})},'@/app/office/ui/shell':{useOffice:()=>({context:null})},'@/app/office/ui':loadSuiteModule('app/office/ui/index.tsx')})
+  const items=plain(ai.promptList('meeting_tidy',[{id:'11111111-1111-4111-8111-111111111111',name:'Notulen',prompt:'P-notulen',active:true,updated_at:'t'}]))
+  const html=renderToStaticMarkup(React.createElement(page.PromptManager,{feature:{feature:'meeting_tidy',label:'Rapat',items},onSaved(){}}))
+  assert.match(html,/<fieldset[^>]*>\s*<legend[^>]*>Prompt yang dipakai<\/legend>/)
+  assert.match(html,/type="radio"[^>]*checked=""[^>]*>[\s\S]*?Notulen|Notulen[\s\S]*?type="radio"[^>]*checked=""/)
+  assert.ok(html.includes('>Tambah prompt<'))
+  assert.match(html,/<input[^>]*value="Notulen"/,'active custom prompt opens in the editor')
+  assert.match(html,/<textarea[^>]*>P-notulen<\/textarea>/)
+  assert.ok(html.includes('>Hapus<')&&html.includes('>Simpan prompt<'))
+  const builtin=renderToStaticMarkup(React.createElement(page.PromptManager,{feature:{feature:'meeting_tidy',label:'Rapat',items:plain(ai.promptList('meeting_tidy',[]))},onSaved(){}}))
+  assert.match(builtin,/<textarea[^>]*readOnly=""/);assert.ok(builtin.includes('>Duplikat untuk diedit<'));assert.ok(!builtin.includes('>Hapus<'))
+}
