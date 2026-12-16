@@ -35,7 +35,7 @@ const form=props=>renderToStaticMarkup(React.createElement(notes.MeetingForm,{in
 const full=form({})
 assert.ok(full.includes('Rapihkan dengan AI')&&full.includes('>Simpan<'))
 assert.match(full,/type="date"[^>]*value="2026-12-15"|value="2026-12-15"[^>]*type="date"/)
-assert.match(full,/<textarea[^>]*>PEMBAHASAN/)
+assert.match(full,/<span id="[^"]+">Deskripsi<\/span>/,"description has a visible label the editor points at")
 assert.ok(!form({aiEnabled:false}).includes('Rapihkan dengan AI'),'AI button hidden without key')
 assert.ok(!form({editable:false}).includes('>Simpan<'),'read-only note has no Simpan')
 // new notes are shared with the workspace so the catalog is a team catalog; an existing private note stays private
@@ -51,5 +51,26 @@ assert.equal(note.meetingDirty(start,{...start,description:'PEMBAHASAN\nisi'}),t
   assert.ok(!/<Modal\b/.test(src),'no modal for meeting notes')
   assert.ok(/<section className=\{m\.editor\}[^>]*aria-labelledby/.test(src),'inline labelled section')
   const css=fs.readFileSync('app/office/meetings/meetings.module.css','utf8')
-  assert.match(css,/textarea\.notepad\{[^}]*min-height:max\(420px,calc\(100dvh - \d+px\)\)/)
+  assert.match(css,/\.notepad :global\(\.ql-editor\)\{[^}]*min-height:max\(420px,calc\(100dvh - \d+px\)\)/)
+}
+// rich text: the template is HTML headings, older plain notes open as HTML, AI and export read plain lines
+{
+  const t=note.meetingDraft('2026-12-16').description
+  for(const head of heads)assert.ok(t.includes(`<h2>${head}</h2>`),`${head} is a heading`)
+  assert.equal(note.toEditorHtml('PEMBAHASAN\nAnggaran <naik> & disetujui\n\nKEPUTUSAN'),'<h2>PEMBAHASAN</h2><p>Anggaran &lt;naik&gt; &amp; disetujui</p><p><br></p><h2>KEPUTUSAN</h2>')
+  assert.equal(note.toEditorHtml('<h2>PEMBAHASAN</h2><p>x</p>'),'<h2>PEMBAHASAN</h2><p>x</p>','HTML stays as is')
+  assert.equal(note.htmlToPlain('<h2>PEMBAHASAN</h2><p>A &amp; <strong>B</strong></p><ul><li>satu</li><li>dua</li></ul><p><br></p><h2>KEPUTUSAN</h2>'),'PEMBAHASAN\nA & B\n- satu\n- dua\n\nKEPUTUSAN')
+  const html='<h2>PEMBAHASAN</h2><p>angaran</p><h2>KEPUTUSAN</h2><p>ok</p>'
+  assert.match(note.tidyPrompt(html),/HTML/,'format rule is always appended, even to an edited prompt')
+  assert.match(note.tidyPrompt(html,'Prompt admin.'),/Pertahankan tag HTML/)
+  assert.equal(note.parseTidy('```html\n<h2>PEMBAHASAN</h2><p>Anggaran.</p><h2>KEPUTUSAN</h2><p>Setuju.</p>\n```',html),'<h2>PEMBAHASAN</h2><p>Anggaran.</p><h2>KEPUTUSAN</h2><p>Setuju.</p>')
+  assert.throws(()=>note.parseTidy('<h2>PEMBAHASAN</h2><p>Anggaran.</p>',html),/KEPUTUSAN/)
+  const long=meetingSchema.safeParse(note.toMeetingRecord({title:'A',date:'2026-12-16',description:'<p>'+'x'.repeat(30000)+'</p>'}))
+  assert.ok(long.success,'formatted notes may exceed 20,000 characters of markup')
+  const src=fs.readFileSync('app/office/meetings/notes.tsx','utf8')
+  assert.ok(!src.includes('<textarea'),'description uses the rich editor');assert.match(src,/dynamic\(\(\) => import\('\.\/rich-note'\), \{ ssr: false \}\)/)
+  const editor=fs.readFileSync('app/office/meetings/rich-note.tsx','utf8')
+  assert.ok(!/innerHTML\s*=/.test(editor),'stored HTML never goes straight into innerHTML')
+  assert.match(editor,/clipboard\.convert\(\{ html/)
+  const exp=fs.readFileSync('app/api/office/export/route.ts','utf8');assert.match(exp,/htmlToPlain\(String\(d\.discussion/)
 }

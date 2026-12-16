@@ -1,13 +1,16 @@
 'use client'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import dynamic from 'next/dynamic'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOffice } from '@/app/office/ui/shell'
 import { EmptyState, SearchBox, Skeleton, Spinner, Toolbar, ui } from '@/app/office/ui'
 import type { OfficeRecord } from '@/lib/office/domain'
-import { meetingDate, meetingDirty, meetingDraft, toMeetingRecord, type MeetingDraft } from '@/lib/office/meeting-note'
+import { meetingDate, meetingDirty, meetingDraft, toEditorHtml, toMeetingRecord, type MeetingDraft } from '@/lib/office/meeting-note'
 import { today, useOfficeApi, type Detail } from '../editors'
 import { useDebounced } from '../use-debounced'
 import m from './meetings.module.css'
+
+const RichNote = dynamic(() => import('./rich-note'), { ssr: false })
 
 const PAGE = 50
 const fullDate = (iso: string) => new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso))
@@ -73,7 +76,7 @@ function MeetingEditor({ id, writable, onClose }: { id: string | null; writable:
   return <section className={m.editor} ref={ref} tabIndex={-1} aria-labelledby={headingId} onKeyDown={event => { if (event.key === 'Escape' && !busy) close() }}>
     <header className={m.editorHead}><h2 id={headingId}>{id ? (record?.title || 'Catatan rapat') : 'Catatan rapat baru'}</h2><button type="button" className={ui.ghost} onClick={close} disabled={busy}>Tutup</button></header>
     {id && detail.isError ? null : id && !record ? <Skeleton rows={6} /> : <MeetingForm
-      initial={record ? { title: record.title || String(record.data.title ?? ''), date: record.data.held_at ? meetingDate(String(record.data.held_at)) : today(), description: String(record.data.discussion ?? '') } : meetingDraft(today())}
+      initial={record ? { title: record.title || String(record.data.title ?? ''), date: record.data.held_at ? meetingDate(String(record.data.held_at)) : today(), description: toEditorHtml(String(record.data.discussion ?? '')) } : meetingDraft(today())}
       editable={editable}
       aiEnabled={Boolean(ai.data?.enabled) && editable}
       onBusy={setBusy}
@@ -90,6 +93,7 @@ function MeetingEditor({ id, writable, onClose }: { id: string | null; writable:
 
 export function MeetingForm({ initial, editable, aiEnabled, onBusy, onDirty, onTidy, onSave }: { initial: MeetingDraft; editable: boolean; aiEnabled: boolean; onBusy(busy: boolean): void; onDirty?(dirty: boolean): void; onTidy(text: string): Promise<string>; onSave(draft: MeetingDraft): Promise<void> }) {
   const [draft, setDraft] = useState(initial)
+  const descriptionId = useId()
   useEffect(() => { onDirty?.(meetingDirty(initial, draft)) }, [initial, draft, onDirty])
   const [before, setBefore] = useState<string | null>(null)
   const [state, setState] = useState<'idle' | 'saving' | 'tidying'>('idle')
@@ -106,7 +110,8 @@ export function MeetingForm({ initial, editable, aiEnabled, onBusy, onDirty, onT
       <label className={ui.label}>Nama rapat<input className={ui.input} required maxLength={200} value={draft.title} readOnly={!editable} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
       <label className={ui.label}>Tanggal rapat<input className={ui.input} type="date" required value={draft.date} readOnly={!editable} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label>
     </div>
-    <label className={ui.label}>Deskripsi<textarea className={`${ui.input} ${m.notepad}`} lang="id" spellCheck maxLength={20000} value={draft.description} readOnly={!editable || state === 'tidying'} onChange={event => { setBefore(null); setDraft({ ...draft, description: event.target.value }) }} /></label>
+    <div className={m.field}><span id={descriptionId} className={ui.label}>Deskripsi</span>
+      <div className={m.notepad}><RichNote labelId={descriptionId} value={draft.description} readOnly={!editable || state === 'tidying'} onChange={html => { setBefore(null); setDraft(value => ({ ...value, description: html })) }} /></div></div>
     {error && <p className={ui.error} role="alert">{error}</p>}
     {before !== null && <p className={ui.success} role="status">Deskripsi sudah dirapikan AI. Periksa lagi sebelum menyimpan.</p>}
     {editable && <div className={m.actions}>
