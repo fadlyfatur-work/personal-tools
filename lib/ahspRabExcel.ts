@@ -66,7 +66,7 @@ export function readRabWorkbook(bytes: Uint8Array): RabSheet[] {
       if (!text && !formula) continue
       lastRow = Math.max(lastRow, row)
       if (row > RAB_MAX_ROWS) continue
-      if (++count > 100000 || rabColumnIndex(col) > 256) throw new Error('Area data terlalu lebar. Batasi sheet hingga 256 kolom dan 100.000 sel terisi pada 1.000 baris pertama.')
+      if (++count > 500000 || rabColumnIndex(col) > 256) throw new Error('Area data terlalu lebar. Batasi sheet hingga 256 kolom dan 500.000 sel terisi pada 5.000 baris pertama.')
       columns.add(col)
       cells[address] = { text, value: (!type || type === 'n') && text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : null, formula, error: type === 'e' }
     }
@@ -113,7 +113,7 @@ export function exportRabWorkbook(rows: RabRow[], context: RabExportContext): Ui
   pair('Referensi utama', 'SE 47/2026 dan Permen 08/2023')
   pair('Status proses', context.completed && !recap.pending ? 'Pencocokan selesai' : 'Sementara / pencocokan belum selesai')
   pair('Status pembacaan', recap.issues || recap.excludedReview ? `${recap.issues} item dan ${recap.excludedReview} pengecualian belum dikonfirmasi` : 'Tidak ada pembacaan yang menunggu konfirmasi')
-  pair('Cakupan', documentRows.length ? 'PDF/gambar: hanya halaman terpilih yang menghasilkan item; pembacaan AI dikonfirmasi pengguna.' : context.sheets.some(s => s.lastRow > RAB_MAX_ROWS) ? 'TERBATAS: hanya baris Excel 1–1000 per sheet terpilih' : 'Sheet terpilih; baris sebelum awal data dikecualikan')
+  pair('Cakupan', documentRows.length ? 'PDF/gambar: hanya halaman terpilih yang menghasilkan item; pembacaan AI dikonfirmasi pengguna.' : context.sheets.some(s => s.lastRow > RAB_MAX_ROWS) ? 'TERBATAS: hanya baris Excel 1–5.000 per sheet terpilih' : 'Sheet terpilih; baris sebelum awal data dikecualikan')
   if (documentRows.length) {
     section('CAKUPAN HALAMAN SUMBER')
     summary.rows.push(['Dokumen', 'Halaman', 'Jumlah item terbaca']); summary.headers.push(summary.rows.length)

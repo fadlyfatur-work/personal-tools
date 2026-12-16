@@ -79,4 +79,11 @@ assert.deepEqual(umumBook.firstRow('Hasil'), ['Kode sumber', 'Uraian sumber', 'S
 assert.ok(umumBook.text.includes('Cocok regulasi utama') && umumBook.text.includes('Pagar kawat duri'), 'umum hasil rows')
 const rabBook = workbook(xlsx.exportRabWorkbook([matchedRow, openRow], context))
 assert.ok(rabBook.names.includes('Final RAB') && rabBook.text.includes('Harga Satuan (Rupiah)'), 'rab unchanged')
-console.log('PASS: Task 1 mode extraction and matching; Task 2 Umum export.')
+
+// Task 4: 5,000-row limit per sheet
+assert.equal(rab.RAB_MAX_ROWS, 5000, 'row limit 5000')
+assert.equal(rab.rabRowLimitError({ name: 'Data', lastRow: 6200 }), 'Sheet Data berisi 6.200 baris. Maks. 5.000 baris per sheet; pisahkan ke sheet lain lalu unggah ulang.', 'row limit message')
+assert.equal(rab.rabRowLimitError({ name: 'Data', lastRow: 5000 }), '', 'row limit message: within limit')
+const big = sheetOf([['Kode', 'Uraian', 'Satuan', 'Harga'], ...Array.from({ length: 4999 }, (_, i) => [`1.${i}`, `Pekerjaan nomor ${i}`, 'm3', ''])])
+assert.equal(rab.extractRabRows(big, mapping, 'umum').filter(r => !r.excluded).length, 4999, 'reads 5000 rows')
+console.log('PASS: Task 1 mode extraction and matching; Task 2 Umum export; Task 4 row limit.')

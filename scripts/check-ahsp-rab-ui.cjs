@@ -175,7 +175,7 @@ async function main() {
     page.on('dialog', dialog => dialog.accept())
     const fixture = new PizZip(fs.readFileSync('.next/rab-tests/ui-export.xlsx'))
     for (let sheetIndex = 1; sheetIndex <= 5; sheetIndex++) {
-      const count = sheetIndex === 1 ? 1003 : 3
+      const count = sheetIndex === 1 ? 5003 : 3
       const cell = (address, text) => `<c r="${address}" t="inlineStr"><is><t>${text}</t></is></c>`
       fixture.file(`xl/worksheets/sheet${sheetIndex}.xml`, `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${cell('A1', 'Uraian')}${cell('B1', 'Satuan')}${cell('C1', 'Volume')}${cell('D1', 'Harga Satuan')}${cell('E1', 'Jumlah Harga')}</row>${Array.from({ length: count - 1 }, (_, i) => { const r = i + 2; return `<row r="${r}">${cell('A' + r, i % 2 ? 'Mobilisasi' : 'Galian Biasa')}${cell('B' + r, i % 2 ? 'LS' : 'm3')}<c r="C${r}"><v>1</v></c><c r="D${r}"><v>10</v></c><c r="E${r}"><v>10</v></c></row>` }).join('')}</sheetData></worksheet>`)
     }
@@ -184,17 +184,15 @@ async function main() {
     await page.getByRole('button', { name: 'Ganti file', exact: true }).click()
     await page.getByRole('button', { name: 'RAB', exact: true }).click(); await page.getByLabel('Dokumen RAB').setInputFiles('.next/rab-tests/limits.xlsx')
     const choices = page.getByRole('group', { name: /^Sheet yang diproses/ }).getByRole('checkbox')
-    await choices.nth(1).check(); await choices.nth(2).check()
-    assert.equal(await choices.nth(3).isDisabled(), true, 'Only three sheets selectable')
-    await page.getByRole('button', { name: 'Baca dan cocokkan', exact: true }).click()
-    await page.getByRole('alert').getByText('Konfirmasikan batas 1.000 baris atau batalkan proses.', { exact: true }).waitFor()
-    await page.getByLabel('Saya memahami dan menyetujui cakupan terbatas ini.', { exact: true }).check()
+    assert.equal(await choices.nth(0).isDisabled(), true, 'Sheet over 5.000 rows cannot be selected')
+    await page.getByText(/berisi 5\.003 baris\. Maks\. 5\.000 baris per sheet; pisahkan ke sheet lain/).waitFor()
+    await choices.nth(2).check(); await choices.nth(3).check()
+    assert.equal(await choices.nth(4).isDisabled(), true, 'Only three sheets selectable')
     await page.getByLabel('Saya sudah memeriksa dan tetap memakai sheet yang dipilih.', { exact: true }).check()
     await page.getByRole('button', { name: 'Baca dan cocokkan', exact: true }).click()
     await page.getByText(/^Pencocokan selesai\.$/).waitFor({ timeout: 60000 })
     const summary = await page.getByRole('region', { name: 'Rekapitulasi pencocokan' }).innerText()
-    assert.ok(summary.includes('1.003') || summary.includes('1003'), '999 items first sheet and 2 each from other sheets')
-    assert.ok(summary.includes('Cakupan terbatas'))
+    assert.ok(/dari 6 item diperiksa/.test(summary), '2 items from each of the three selected sheets')
     const matchedTab = page.getByRole('button', { name: /^Cocok \(/ })
     const matchedCount = Number((await matchedTab.innerText()).match(/\((\d+)\)/)[1])
     await (matchedCount > 25 ? matchedTab : page.getByRole('button', { name: /^Tidak cocok \(/ })).click()

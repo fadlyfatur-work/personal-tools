@@ -1,9 +1,10 @@
 import { AHSP_ACTIVE_REGULATIONS, parseAhspSearch } from './ahsp'
 
-export const RAB_MAX_ROWS = 1000
+export const RAB_MAX_ROWS = 5000
 export const RAB_MAX_SHEETS = 3
 export const RAB_MAX_BYTES = 10 * 1024 * 1024
 export type AhspMatchMode = 'umum' | 'rab'
+export const rabRowLimitError = (sheet: { name: string; lastRow: number }) => sheet.lastRow > RAB_MAX_ROWS ? `Sheet ${sheet.name} berisi ${sheet.lastRow.toLocaleString('id-ID')} baris. Maks. ${RAB_MAX_ROWS.toLocaleString('id-ID')} baris per sheet; pisahkan ke sheet lain lalu unggah ulang.` : ''
 export const RAB_FIELDS = { name: 'Uraian pekerjaan', code: 'Kode', unit: 'Satuan', volume: 'Volume', price: 'Harga Satuan (Rupiah)', total: 'Total Harga (Rupiah)' } as const
 export type RabCandidate = { id: string; code: string; name: string; unit: string; regulation: string; regulation_status: string }
 export type RabCell = { text: string; value: number | null; formula: boolean; error?: boolean }
