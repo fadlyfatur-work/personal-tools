@@ -3,14 +3,14 @@ import {createContext,useContext,useRef,useState,useSyncExternalStore,type React
 import Link from 'next/link'
 import {usePathname,useRouter} from 'next/navigation'
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query'
-import {BookOpen,Briefcase,ChatCircleText,ClipboardText,Files,FolderOpen,GitBranch,Heartbeat,List,Notebook,SidebarSimple,SignIn,SignOut,Users,X,type Icon} from '@phosphor-icons/react'
+import {BookOpen,Briefcase,ChatCircleText,ClipboardText,Files,FolderOpen,GitBranch,Heartbeat,List,Notebook,Plugs,SidebarSimple,SignIn,SignOut,Users,X,type Icon} from '@phosphor-icons/react'
 import {toolsRequest,useTools} from '@/lib/tools/client'
 import {SuiteSurface,ThemePicker} from '@/app/tools/components/suite-theme'
 import {OFFICE_ITEMS,isCurrent,officeNav} from '../nav'
 import {EmptyState,Skeleton,ui} from './index'
 import s from './shell.module.css'
 
-const icons:Record<string,Icon>={BookOpen,Briefcase,ChatCircleText,ClipboardText,Files,FolderOpen,GitBranch,Heartbeat,Notebook,Users}
+const icons:Record<string,Icon>={BookOpen,Briefcase,ChatCircleText,ClipboardText,Files,FolderOpen,GitBranch,Heartbeat,Notebook,Plugs,Users}
 type Office=ReturnType<typeof useTools>&{queryClient:QueryClient}
 const OfficeContext=createContext<Office|null>(null)
 

@@ -15,7 +15,7 @@ export const OFFICE_ITEMS:NavItem[]=[
 export function officeNav(role:{account:boolean;suiteAdmin:boolean}):NavGroup[]{
   if(!role.account)return [{title:'Dokumen',items:[letters,files]}]
   const manage:NavItem[]=[{href:'/office/settings/workspaces',label:'Ruang kerja',icon:'Briefcase'}]
-  if(role.suiteAdmin)manage.push({href:'/office/settings/users',label:'Pengguna',icon:'Users'})
+  if(role.suiteAdmin)manage.push({href:'/office/settings/users',label:'Pengguna',icon:'Users'},{href:'/office/settings/ai',label:'Pengaturan AI',icon:'Plugs'})
   return [
     {title:'Office',items:OFFICE_ITEMS},
     {title:'Dokumen & layanan',items:[letters,files,{href:'/office/monitoring',label:'Monitoring',icon:'Heartbeat'},{href:'/office/deployments',label:'Change Tracker',icon:'GitBranch'}]},

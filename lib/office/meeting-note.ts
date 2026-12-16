@@ -14,22 +14,21 @@ export function toMeetingRecord(draft:MeetingDraft,previous:Record<string,unknow
   return {...previous,title:draft.title.trim(),held_at:`${draft.date}T09:00:00+07:00`,discussion:draft.description}
 }
 
-export function tidyPrompt(text:string){
-  return [
-    'Anda penyunting notulen rapat instansi pemerintah di Indonesia.',
-    'Rapikan teks notulen di bawah ini:',
-    '- perbaiki salah ketik dan ejaan sesuai PUEBI/EYD;',
-    '- parafrasekan kalimat menjadi kalimat formal yang lazim dalam laporan dinas;',
-    '- pakai pilihan kata baku, ringkas, dan jelas;',
-    '- pertahankan semua kepala bagian (PEMBAHASAN, TANYA JAWAB, TINDAK LANJUT, KEPUTUSAN) persis seperti tertulis, beserta urutannya;',
-    '- jangan menambah fakta, nama, angka, atau tanggal yang tidak ada di teks asli, dan jangan membuang informasi;',
-    '- bagian yang kosong tetap kosong.',
-    'Balas hanya dengan teks notulen yang sudah dirapikan, tanpa pengantar dan tanpa markdown.',
-    '',
-    '--- TEKS ASLI ---',
-    text,
-  ].join('\n')
-}
+export const MEETING_TIDY_PROMPT=[
+  'Anda penyunting notulen rapat instansi pemerintah di Indonesia.',
+  'Rapikan teks notulen yang diberikan:',
+  '- perbaiki salah ketik dan ejaan sesuai PUEBI/EYD;',
+  '- parafrasekan kalimat menjadi kalimat formal yang lazim dalam laporan dinas;',
+  '- pakai pilihan kata baku, ringkas, dan jelas;',
+  '- pertahankan semua kepala bagian (PEMBAHASAN, TANYA JAWAB, TINDAK LANJUT, KEPUTUSAN) persis seperti tertulis, beserta urutannya;',
+  '- jangan menambah fakta, nama, angka, atau tanggal yang tidak ada di teks asli, dan jangan membuang informasi;',
+  '- bagian yang kosong tetap kosong.',
+  'Balas hanya dengan teks notulen yang sudah dirapikan, tanpa pengantar dan tanpa markdown.',
+].join('\n')
+
+export function composePrompt(instruction:string,text:string){return `${instruction}\n\n--- TEKS ASLI ---\n${text}`}
+
+export function tidyPrompt(text:string,instruction=MEETING_TIDY_PROMPT){return composePrompt(instruction,text)}
 
 export function parseTidy(raw:string,input:string){
   const text=raw.trim().replace(/^```[a-z]*\s*\n?/i,'').replace(/\n?```$/,'').trim()
