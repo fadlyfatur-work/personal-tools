@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import {loadSuiteModule} from './helpers/load-suite-module.mjs'
 
 const note=loadSuiteModule('lib/office/meeting-note.ts')
@@ -44,3 +45,11 @@ assert.equal(note.toMeetingRecord({title:'A',date:'2026-12-16',description:'x'},
 const start={title:'',date:'2026-12-16',description:'PEMBAHASAN'}
 assert.equal(note.meetingDirty(start,{...start}),false)
 assert.equal(note.meetingDirty(start,{...start,description:'PEMBAHASAN\nisi'}),true)
+// the note editor is an inline section under the toolbar, not a modal, with a tall notepad
+{
+  const src=fs.readFileSync('app/office/meetings/notes.tsx','utf8')
+  assert.ok(!/<Modal\b/.test(src),'no modal for meeting notes')
+  assert.ok(/<section className=\{m\.editor\}[^>]*aria-labelledby/.test(src),'inline labelled section')
+  const css=fs.readFileSync('app/office/meetings/meetings.module.css','utf8')
+  assert.match(css,/\.notepad\{[^}]*min-height:max\(420px,calc\(100dvh - \d+px\)\)/)
+}

@@ -2,6 +2,10 @@
 .title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .form{display:grid;gap:12px}
 .meta{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:10px}
-.notepad{min-height:min(52dvh,420px);font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:13px;line-height:1.55;white-space:pre-wrap;tab-size:4}
+.notepad{min-height:max(420px,calc(100dvh - 300px));resize:vertical;font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:13px;line-height:1.55;white-space:pre-wrap;tab-size:4}
 .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
 @media(max-width:560px){.meta{grid-template-columns:1fr}}
+.editor{display:grid;gap:12px;margin:0 0 16px;padding:16px 20px 20px;border:1px solid var(--suite-line);border-radius:8px;background:var(--suite-surface);outline:none;scroll-margin-top:12px}
+.editorHead{display:flex;align-items:center;gap:8px}
+.editorHead h2{flex:1;margin:0;font-size:15px;font-weight:650;color:var(--suite-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:560px){.editor{padding:12px}.notepad{min-height:max(320px,calc(100dvh - 260px))}}

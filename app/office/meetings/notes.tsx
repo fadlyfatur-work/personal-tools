@@ -1,8 +1,8 @@
 'use client'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOffice } from '@/app/office/ui/shell'
-import { EmptyState, Modal, SearchBox, Skeleton, Spinner, Toolbar, ui } from '@/app/office/ui'
+import { EmptyState, SearchBox, Skeleton, Spinner, Toolbar, ui } from '@/app/office/ui'
 import type { OfficeRecord } from '@/lib/office/domain'
 import { meetingDate, meetingDirty, meetingDraft, toMeetingRecord, type MeetingDraft } from '@/lib/office/meeting-note'
 import { today, useOfficeApi, type Detail } from '../editors'
@@ -40,6 +40,7 @@ export function MeetingNotes() {
 
   return <>
     <Toolbar title="Rapat"><SearchBox value={q} onChange={setQ} label="Cari nama rapat" />{add}</Toolbar>
+    {open && <MeetingEditor key={open} id={open === 'new' ? null : open} writable={writable} onClose={() => show(null)} />}
     {list.error && <p className={ui.error} role="alert">{list.error.message}</p>}
     {list.isPending ? <Skeleton rows={8} /> : !rows.length
       ? <EmptyState title={search ? `Tidak ada rapat bernama "${search}".` : 'Belum ada catatan rapat. Tambahkan catatan pertama setelah rapat selesai.'} action={search ? undefined : add ?? undefined} />
@@ -50,23 +51,27 @@ export function MeetingNotes() {
           </button>)}
           {list.hasNextPage && <div className={ui.page}><button type="button" className={ui.secondary} disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>{list.isFetchingNextPage ? 'Memuat…' : 'Muat lagi'}</button></div>}
         </div>}
-    {open && <MeetingDialog key={open} id={open === 'new' ? null : open} writable={writable} onClose={() => show(null)} />}
   </>
 }
 
-function MeetingDialog({ id, writable, onClose }: { id: string | null; writable: boolean; onClose(): void }) {
+function MeetingEditor({ id, writable, onClose }: { id: string | null; writable: boolean; onClose(): void }) {
   const { workspaceId } = useOffice()
   const api = useOfficeApi(workspaceId)
   const qc = useQueryClient()
   const detail = useQuery({ queryKey: ['meeting', workspaceId, id], queryFn: () => api<Detail>(`/api/office/meetings/${id}?history=skip`), enabled: !!id, retry: false })
   const ai = useQuery({ queryKey: ['ai-tidy'], queryFn: () => api<{ enabled: boolean }>('/api/office/ai/tidy'), staleTime: Infinity, retry: false })
   const [busy, setBusy] = useState(false)
-  // An unknown or inaccessible ?meeting= id just closes the dialog and clears the query.
+  // An unknown or inaccessible ?meeting= id just closes the editor and clears the query.
   useEffect(() => { if (id && detail.isError) onClose() }, [id, detail.isError, onClose])
   const record = detail.data?.record
   const editable = id ? Boolean(detail.data?.can_edit) : writable
   const dirty = useRef(false)
-  return <Modal title={id ? (record?.title || 'Catatan rapat') : 'Catatan rapat baru'} open onClose={() => { if (!dirty.current || window.confirm('Catatan rapat belum disimpan. Tutup dan buang perubahan?')) onClose() }} busy={busy} wide>
+  const headingId = useId()
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => { ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); ref.current?.focus({ preventScroll: true }) }, [])
+  function close() { if (!dirty.current || window.confirm('Catatan rapat belum disimpan. Tutup dan buang perubahan?')) onClose() }
+  return <section className={m.editor} ref={ref} tabIndex={-1} aria-labelledby={headingId} onKeyDown={event => { if (event.key === 'Escape' && !busy) close() }}>
+    <header className={m.editorHead}><h2 id={headingId}>{id ? (record?.title || 'Catatan rapat') : 'Catatan rapat baru'}</h2><button type="button" className={ui.ghost} onClick={close} disabled={busy}>Tutup</button></header>
     {id && detail.isError ? null : id && !record ? <Skeleton rows={6} /> : <MeetingForm
       initial={record ? { title: record.title || String(record.data.title ?? ''), date: record.data.held_at ? meetingDate(String(record.data.held_at)) : today(), description: String(record.data.discussion ?? '') } : meetingDraft(today())}
       editable={editable}
@@ -80,7 +85,7 @@ function MeetingDialog({ id, writable, onClose }: { id: string | null; writable:
         if (record) await qc.invalidateQueries({ queryKey: ['meeting', workspaceId, id] })
         onClose()
       }} />}
-  </Modal>
+  </section>
 }
 
 export function MeetingForm({ initial, editable, aiEnabled, onBusy, onDirty, onTidy, onSave }: { initial: MeetingDraft; editable: boolean; aiEnabled: boolean; onBusy(busy: boolean): void; onDirty?(dirty: boolean): void; onTidy(text: string): Promise<string>; onSave(draft: MeetingDraft): Promise<void> }) {
