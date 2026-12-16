@@ -23,12 +23,15 @@ export function useTools() {
     const controller = new AbortController()
     toolsRequest<ToolsContext>('/api/tools/bootstrap', { signal: controller.signal, headers: workspaceId ? { 'x-tools-workspace': workspaceId } : {} })
       .then(data => { if (!controller.signal.aborted) setContext(data) })
-      .catch(err => { if (!controller.signal.aborted) { setContext(null); setError(err.message) } })
+      // A failed re-check (network, 5xx) keeps the signed-in context; only a gone or blocked session clears it.
+      .catch(err => { if (!controller.signal.aborted) { if (err.status === 401 || err.status === 403) setContext(null); setError(err.message) } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [workspaceId, attempt])
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible') reload() }
+    // Re-check the session when the tab returns, at most every 5 minutes.
+    let checkedAt = Date.now()
+    const refresh = () => { if (document.visibilityState === 'visible' && Date.now() - checkedAt > 300000) { checkedAt = Date.now(); reload() } }
     document.addEventListener('visibilitychange', refresh)
     return () => document.removeEventListener('visibilitychange', refresh)
   }, [reload])

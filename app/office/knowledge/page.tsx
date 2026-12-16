@@ -1,2 +1,5 @@
-import { OfficeWorkspace } from '../workspace'
-export default function Page() { return <OfficeWorkspace mode="knowledge" /> }
+import { KnowledgeLibrary } from './library'
+
+export default function Page() {
+  return <KnowledgeLibrary />
+}

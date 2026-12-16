@@ -1,4 +1,6 @@
 import 'server-only'
+import { createHmac } from 'node:crypto'
+import { after } from 'next/server'
 import { z } from 'zod'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { getToolsContext, ToolsError } from '@/lib/tools/server'
@@ -40,7 +42,7 @@ export async function readOfficeBody(request: Request, maximum: number) {
 export async function officeRead(request: Request, kind: OfficeKind | 'notifications', id?: string) {
   const c = await getToolsContext(request)
   const url = new URL(request.url)
-  const filters = Object.fromEntries(['status','category','assignee_id','owner_id','contact','task_id','from','to','overdue'].map(key => [key, url.searchParams.get(key) ?? '']))
+  const filters = Object.fromEntries(['status','category','assignee_id','owner_id','contact','task_id','from','to','overdue','history'].map(key => [key, url.searchParams.get(key) ?? '']))
   if (filters.task_id) parseId(filters.task_id)
   if (filters.assignee_id) parseId(filters.assignee_id)
   if (filters.owner_id) parseId(filters.owner_id)
@@ -88,6 +90,7 @@ export async function officeWrite(request: Request, kind: OfficeKind | 'notifica
     data = { content: content.data }
   }
   if (!id && command.action !== 'save') throw new ToolsError(400, 'Tindakan membutuhkan data tersimpan.')
+  officeChanged(c.workspaceId, id)
   return officeRpc('office_mutate', { p_actor: c.userId, p_workspace: c.workspaceId, p_kind: kind, p_action: command.action, p_id: id ?? null, p_revision: command.revision ?? null, p_data: data })
 }
 export type OfficeReport = { from:string; to:string; snapshot:string; activities:OfficeRecord[]; events:{ created_at:string; action:string; snapshot:OfficeRecord }[] }
@@ -108,4 +111,36 @@ export async function officeMembers(c:Pick<ToolsContext,'userId'|'workspaceId'|'
   const {data:profiles,error:profileError}=await supabaseAdmin.from('tools_profiles').select('user_id,name').in('user_id',ids)
   if(profileError)throw new ToolsError(503,'Daftar anggota belum tersedia.')
   return ids.map(id=>({id,name:profiles?.find(row=>row.user_id===id)?.name||(id===c.userId?c.name:'Anggota workspace')}))
+}
+
+// Realtime topic is an HMAC of the workspace id so it cannot be guessed from a leaked workspace id.
+// shortcut: public broadcast channel (auth cookie is httpOnly, so the browser has no Supabase session); payload carries only ids. Move to private channels if the browser ever gets a Supabase session.
+export function officeTopic(workspaceId: string) {
+  return `office-${createHmac('sha256', process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').update(`office:${workspaceId}`).digest('hex').slice(0, 32)}`
+}
+export function officeChanged(workspaceId: string, id?: string) {
+  after(async () => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!url || !key) return
+    await fetch(`${url}/realtime/v1/api/broadcast`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ topic: officeTopic(workspaceId), event: 'changed', payload: { id: id ?? null }, private: false }] }) })
+      .catch(() => { /* realtime is a hint; the board still refetches on focus */ })
+  })
+}
+export type BoardCard = { id: string; owner_id: string; visibility: 'private' | 'workspace'; title: string; status: string; revision: number; updated_at: string; position: number | null; assignee_id: string | null; priority: 'low' | 'normal' | 'high'; category: string; due_date: string | null; checklist_total: number; checklist_done: number; followups_open: number }
+export async function officeBoard(request: Request) {
+  const c = await getToolsContext(request)
+  const [cards, members] = await Promise.all([officeRpc<BoardCard[]>('office_board', { p_actor: c.userId, p_workspace: c.workspaceId }), officeMembers(c)])
+  return { context: { userId: c.userId, name: c.name, role: c.role, workspaceId: c.workspaceId }, members, cards, topic: officeTopic(c.workspaceId) }
+}
+const moveSchema = z.object({ id: z.string().uuid(), status: z.enum(['todo', 'doing', 'waiting', 'done', 'cancelled']).optional(), assignee_id: z.string().uuid().or(z.literal('')).optional(), confirm_incomplete: z.boolean().default(false), order: z.array(z.string().uuid()).max(500).optional() }).strict()
+export async function officeMove(request: Request) {
+  const c = await getToolsContext(request, { write: true })
+  let body: unknown
+  try { body = JSON.parse((await readOfficeBody(request, 65536)).toString('utf8')) } catch (error) { if (error instanceof ToolsError) throw error; throw new ToolsError(400, 'Isian tidak valid.') }
+  const parsed = moveSchema.safeParse(body)
+  if (!parsed.success) throw new ToolsError(400, 'Periksa bentuk isian Anda.')
+  const m = parsed.data
+  const result = await officeRpc('office_move', { p_actor: c.userId, p_workspace: c.workspaceId, p_id: m.id, p_status: m.status ?? null, p_assignee: m.assignee_id ?? null, p_confirm: m.confirm_incomplete, p_order: m.order ?? null })
+  officeChanged(c.workspaceId, m.id)
+  return result
 }

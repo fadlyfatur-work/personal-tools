@@ -26,6 +26,6 @@ export function AuthForm({mode,next,callbackError=false}:{mode:'login'|'register
       <button className={styles.button} disabled={busy}>{busy?'Memproses…':mode==='login'?'Masuk':mode==='register'?'Daftar':mode==='reset'?'Kirim tautan pemulihan':'Simpan kata sandi'}</button>
     </form>
     <nav className={styles.nav} aria-label="Pilihan akun"><Link href={`/tools/login?next=${encodeURIComponent(destination)}`}>Masuk</Link><Link href={`/tools/register?next=${encodeURIComponent(destination)}`}>Daftar akun</Link><Link href={`/tools/forgot-password?next=${encodeURIComponent(destination)}`}>Lupa kata sandi</Link>{mode==='update-password'&&<Link href={destination}>Buka ruang kerja</Link>}</nav>
-    <p className={styles.muted}>Untuk memakai template tanpa akun, <Link href="/documents">masukkan PIN instansi di Documents</Link>.</p>
+    <p className={styles.muted}>Untuk memakai template tanpa akun, <Link href="/office/letters">masukkan PIN instansi di Documents</Link>.</p>
   </section></ToolsShell>
 }

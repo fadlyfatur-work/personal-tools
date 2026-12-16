@@ -17,21 +17,17 @@ assert.match(html,/<main[^>]*id="tools-content"/,'The active feature owns the ad
 assert.equal((html.match(/<main\b/g)||[]).length,1,'There is one main landmark, not nested mains')
 assert.ok(html.includes('Draf belum tersimpan'))
 assert.ok(html.includes('Navigasi Office Tools'),'The grouped menu identity remains visible inside the suite')
-for(const route of ['/office/tasks','/office/followups','/office/meetings','/office/knowledge','/documents','/deployments','/monitoring'])assert.ok(html.includes(`href="${route}"`),route)
+for(const route of ['/office/tasks','/office/followups','/office/meetings','/office/knowledge','/office/letters','/office/files','/office/deployments','/office/monitoring'])assert.ok(html.includes(`href="${route}"`),route)
 assert.match(html,/<a[^>]*href="\/office\/followups"[^>]*aria-current="page"/)
-assert.ok(!html.includes('href="/tools/users"'))
-assert.ok(!html.includes('href="/documents/admin"'))
+assert.ok(!html.includes('href="/office/settings/users"'))
 assert.ok(html.includes('aria-controls="suite-navigation"'))
 assert.ok(html.includes('aria-expanded="false"'))
 const admin=render({hasAccount:true,isSuiteAdmin:true,isTemplateAdmin:true})
-for(const route of ['/tools/users','/documents/admin','/tools/workspaces'])assert.ok(admin.includes(`href="${route}"`))
-pathname='/documents/surat_tugas'
-assert.match(render({}),/<a[^>]*href="\/documents"[^>]*aria-current="page"/)
-pathname='/documents/admin'
+for(const route of ['/office/settings/users','/office/settings/workspaces'])assert.ok(admin.includes(`href="${route}"`))
+pathname='/office/letters'
+assert.match(render({}),/<a[^>]*href="\/office\/letters"[^>]*aria-current="page"/)
 const templateAdmin=render({hasAccount:true,isTemplateAdmin:true})
-assert.match(templateAdmin,/<a[^>]*href="\/documents\/admin"[^>]*aria-current="page"/)
-assert.ok(!/<a[^>]*href="\/documents"[^>]*aria-current="page"/.test(templateAdmin))
-assert.ok(!templateAdmin.includes('href="/tools/users"'),'Template administration must not imply suite administration')
+assert.ok(!templateAdmin.includes('href="/office/settings/users"'),'Template administration must not imply suite administration')
 console.log('PASS: shared sidebar/content composition, seven working feature routes, selected route, mobile disclosure markup, role-gated admin links and preserved child content.')
 
 let open=false,focusCount=0

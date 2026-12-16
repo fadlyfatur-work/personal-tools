@@ -16,7 +16,7 @@ export function loadSuiteModule(file, stubs = {}, cache = new Map()) {
     if(name.endsWith('.module.css'))return{default:{}}
     if (name.startsWith('@/') || name.startsWith('.')) {
       const source = name.startsWith('@/') ? path.resolve(name.slice(2)) : path.resolve(path.dirname(full), name)
-      const target = [source, `${source}.ts`, `${source}.tsx`].find(item => fs.existsSync(item) && fs.statSync(item).isFile())
+      const target = [source, `${source}.ts`, `${source}.tsx`, `${source}/index.ts`, `${source}/index.tsx`].find(item => fs.existsSync(item) && fs.statSync(item).isFile())
       if (!target) throw new Error(`Missing module: ${source}`)
       return loadSuiteModule(target, stubs, cache)
     }

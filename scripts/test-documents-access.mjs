@@ -39,7 +39,7 @@ fakeDoc.file('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlfo
 assert.deepEqual(Array.from(policy.inspectDocx(fakeDoc.generate({ type: 'nodebuffer' })).placeholders), ['nama'])
 fakeDoc.file('word/vbaProject.bin', 'macro')
 assert.throws(() => policy.inspectDocx(fakeDoc.generate({ type: 'nodebuffer' })))
-for (const file of ['app/documents/page.tsx', 'app/documents/[code]/page.tsx']) {
+for (const file of ['app/office/letters/page.tsx', 'app/office/letters/template-form.tsx', 'app/office/letters/document-access.tsx']) {
   const code = fs.readFileSync(file, 'utf8')
   assert.ok(!code.includes("from '@/lib/supabase'"), 'Client must not bypass protected API')
   assert.ok(!code.includes("from '@/lib/documentTemplates'"), 'No public bundled fallback')

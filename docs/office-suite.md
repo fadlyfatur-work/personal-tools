@@ -4,11 +4,11 @@ Pembaruan: 30 Oktober 2026. Dokumen ini menjelaskan kode yang ditambahkan untuk 
 
 ## Aplikasi
 
-Di `/menu`, satu entri **Office Tools** (`/office`) mengelompokkan Office Workspace, Documents (`/documents`, alias `/document`), Deployment & Change Tracker (`/deployments`), dan Health Dashboard (`/monitoring`). Setelah dibuka, pilih fitur melalui menu kiri. Office memiliki empat submenu: pekerjaan, follow-up, rapat, dan pengetahuan. Task dan FollowUp memakai domain pekerjaan yang sama.
+Di `/menu`, satu entri **Office Tools** (`/office`) mengelompokkan semua alat di bawah `/office/*`: Papan tugas (`/office/tasks`), Tindak lanjut, Rapat, Pengetahuan, Generator surat (`/office/letters`), Ruang berkas (`/office/files`), Change Tracker (`/office/deployments`), dan Monitoring (`/office/monitoring`). Alamat lama (`/documents`, `/document`, `/documents/:kode`, `/files`, `/monitoring`, `/deployments`, `/tools/users`, `/tools/workspaces`) dialihkan permanen lewat `next.config.ts`. Setelah dibuka, pilih fitur melalui menu kiri. Office memiliki empat submenu: pekerjaan, follow-up, rapat, dan pengetahuan. Task dan FollowUp memakai domain pekerjaan yang sama.
 
-Akun bersama menggunakan `/tools/login`, dengan pendaftaran email/kata sandi tanpa verifikasi email, pemulihan kata sandi, ruang kerja pribadi/tim dan undangan. Pendaftaran hanya meminta email dan kata sandi minimal delapan karakter, lalu langsung membuka sesi. `/tools/workspaces` mengelola ruang kerja serta anggota. Login FinTrack tetap memakai cookie sendiri; sign-out Supabase pada jalur FinTrack menggunakan scope lokal agar tidak mencabut sesi suite lain.
+Akun bersama menggunakan `/tools/login`, dengan pendaftaran email/kata sandi tanpa verifikasi email, pemulihan kata sandi, ruang kerja pribadi/tim dan undangan. Pendaftaran hanya meminta email dan kata sandi minimal delapan karakter, lalu langsung membuka sesi. `/office/settings/workspaces` mengelola ruang kerja serta anggota. Login FinTrack tetap memakai cookie sendiri; sign-out Supabase pada jalur FinTrack menggunakan scope lokal agar tidak mencabut sesi suite lain.
 
-Pengunjung Documents tidak wajib memiliki akun. PIN membuka semua template terbit pada satu tag akses instansi/lembaga/divisi. Akun biasa tidak otomatis membuka koleksi. Admin template yang ditetapkan operator dapat mengelola tag/PIN, metadata, file, konfigurasi isian, versi, pengujian Word, dan publikasi melalui `/documents/admin`.
+Pengunjung Documents tidak wajib memiliki akun. PIN membuka semua template terbit pada satu tag akses instansi/lembaga/divisi. Akun biasa tidak otomatis membuka koleksi. Admin template yang ditetapkan operator dapat mengelola tag/PIN, metadata, file, konfigurasi isian, versi, pengujian Word, dan publikasi melalui **Pengaturan** di `/office/letters`.
 
 ## Penyiapan database dan akun
 
@@ -42,7 +42,7 @@ Untuk mengaktifkan seluruh schema dan role dua akun awal yang diminta pengguna, 
 
 ## Pengguna dan tampilan
 
-Admin aplikasi membuka `/tools/users` atau tautan **Pengguna** pada menu kiri. Halaman menyediakan pencarian email, daftar berpaginasi, tambah akun, perubahan nama, hak admin aplikasi, hak admin template, serta aktif/nonaktif akses suite. Pengguna baru selalu dibuat sebagai pengguna biasa; haknya diubah melalui panel Kelola. Tidak ada penghapusan permanen atau perubahan kata sandi/email akun lain pada halaman ini.
+Admin aplikasi membuka `/office/settings/users` atau tautan **Pengguna** pada menu kiri. Halaman menyediakan pencarian email, daftar berpaginasi, tambah akun, perubahan nama, hak admin aplikasi, hak admin template, serta aktif/nonaktif akses suite. Pengguna baru selalu dibuat sebagai pengguna biasa; haknya diubah melalui panel Kelola. Tidak ada penghapusan permanen atau perubahan kata sandi/email akun lain pada halaman ini.
 
 Admin aplikasi (`is_suite_admin`) berbeda dari admin template dan peran workspace. Admin template saja tidak dapat mengelola pengguna. Admin aplikasi tidak memperoleh akses implisit ke catatan pribadi pengguna lain. Menonaktifkan akun membatalkan hak suite pada pemeriksaan server berikutnya, tanpa ban Supabase global atau perubahan login FinTrack. SQL mencegah admin menonaktifkan atau mencabut haknya sendiri dan memeriksa revisi sebelum menyimpan.
 
@@ -56,7 +56,7 @@ Pada 28 Oktober 2026, setelah pengguna menjalankan SQL aktivasi, API Supabase me
 
 ## Memindahkan dua generator lama
 
-1. Masuk `/documents/admin`; buat tag akses dan PIN pilihan pengelola. Tidak ada PIN contoh yang otomatis dibuat.
+1. Masuk `/office/letters` lalu buka **Pengaturan**; buat tag akses dan PIN pilihan pengelola. Tidak ada PIN contoh yang otomatis dibuat.
 2. Salin ID tag dari panel pengelola atau hasil API admin untuk penggunaan operator. Pengguna biasa tidak perlu mengetahui ID.
 3. Jalankan import dry run, lalu import sebenarnya dengan ID tag tersebut:
 
@@ -67,7 +67,7 @@ node scripts/setup-office-suite.mjs import --email "alamat-akun-admin" --tag "id
 
 Importer memindahkan Surat Tugas dan konfigurasi Perjadin lama ke katalog baru sebagai draft. File dan baris lama dipertahankan. Code yang sudah diimpor tidak ditimpa; Perjadin harus memiliki konfigurasi yang benar di tabel lama, bukan field rekaan.
 
-Uji draft di admin, buka hasil Word untuk memeriksa tata letak, tandai sudah diperiksa, lalu terbitkan. Tautan `/documents/surat_tugas` dan `/documents/perjadin_2026` tetap ada, tetapi membutuhkan hak tag/admin. Alias `/document` tetap menuju `/documents`. Kegagalan penyiapan menghasilkan penolakan atau pesan layanan belum siap, bukan fallback template publik.
+Uji draft di admin, buka hasil Word untuk memeriksa tata letak, tandai sudah diperiksa, lalu terbitkan. Tautan lama `/documents/surat_tugas` dan `/documents/perjadin_2026` dialihkan ke `/office/letters?surat=<kode>` dan tetap membutuhkan hak tag/admin. Kegagalan penyiapan menghasilkan penolakan atau pesan layanan belum siap, bukan fallback template publik.
 
 ## Worker dan monitoring
 
@@ -123,3 +123,9 @@ node scripts/test-tools-admin-sql.mjs
 ```
 
 Tes langsung `scripts/test-documents.mjs` dan `scripts/test-surat-tugas.mjs` memerlukan aplikasi aktif, database yang sudah disiapkan, template terbit, serta `DOCUMENTS_TEST_PIN` dari koleksi uji. Keduanya memakai cookie PIN dan versi protected; bukan akses anonim tabel lama. Tes ini tidak membuat admin atau PIN baru. Permintaan dapat mencatat percobaan PIN dan memakai kuota limiter.
+
+## Kerangka Office (redesign Desember 2026)
+
+Semua halaman `/office/*` memakai satu kerangka (`app/office/layout.tsx` → `OfficeShell`): menu kiri yang bisa diciutkan, satu cache React Query per akun + ruang kerja, tema Navy tenang, dan komponen bersama di `app/office/ui/` (`Toolbar`, `SearchBox`, `Tabs`, `SidePanel`, `Modal`, `Wizard`, `EmptyState`, `Skeleton`). Detail item dibuka di panel samping dan dicatat di query string (`?task=`, `?followup=`, `?article=`, `?meeting=`, `?monitor=`, `?deployment=`, `?room=`, `?item=`). Tamu hanya melihat Generator surat dan Ruang berkas; rute lain menampilkan ajakan "Masuk untuk membuka …".
+
+Pengaturan AI (`/office/settings/ai`, khusus admin aplikasi) menyimpan format API, endpoint, model, dan API key (terenkripsi AES-256-GCM; kunci dari `OFFICE_AI_SECRET` atau `DOCUMENTS_SESSION_SECRET`), serta prompt bawaan per fitur yang bisa disunting. Terapkan migrasi `supabase/migrations/202612150004_office_ai.sql` terlebih dahulu. Teks catatan rapat yang dirapikan dikirim ke penyedia AI yang dikonfigurasi.

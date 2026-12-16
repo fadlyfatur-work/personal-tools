@@ -2,7 +2,7 @@
 
 Pembaruan: 27 Oktober 2026. `/documents` menampilkan katalog setelah pengunjung memasukkan PIN kelompok instansi/lembaga/divisi. Semua template terbit dengan tag akses tersebut muncul. `/document` tetap menjadi alias; tautan `/documents/[code]` dan `/api/generate` memeriksa akses yang sama.
 
-Pengguna tidak perlu akun. Login akun biasa tidak membuka koleksi. Pengelola dengan peran admin template masuk melalui `/documents/admin` untuk membuat tag/PIN, mengelola nama, jenis, instansi dan divisi, serta menambah, mengganti atau menghapus template secara logis. PIN tidak dapat dibaca kembali; admin dapat mengganti atau mencabutnya.
+Pengguna tidak perlu akun. Login akun biasa tidak membuka koleksi. Pengelola dengan peran admin template membuka **Pengaturan** (panel samping) di `/office/letters` untuk membuat tag/PIN, mengelola nama, jenis, instansi dan divisi, serta menambah, mengganti atau menghapus template secara logis. PIN tidak dapat dibaca kembali; admin dapat mengganti atau mencabutnya.
 
 ## Mengelola template
 

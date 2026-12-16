@@ -1,2 +1,5 @@
-import { OfficeWorkspace } from '../workspace'
-export default function Page() { return <OfficeWorkspace mode="tasks" /> }
+import { TaskBoard } from './board'
+
+export default function Page() {
+  return <TaskBoard />
+}

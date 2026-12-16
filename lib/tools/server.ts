@@ -28,11 +28,16 @@ export async function toolsRoute(request: Request, action: () => Promise<Respons
     return Response.json({ error: error instanceof ToolsError ? error.message : 'Layanan belum dapat memproses permintaan. Coba kembali.', code: error instanceof ToolsError ? error.code : 'SERVICE_UNAVAILABLE', request_id: crypto.randomUUID() }, { status, headers: { 'Cache-Control': 'private, no-store',...(status===429?{'Retry-After':String(error instanceof ToolsError&&error.retryAfter||60)}:{}) } })
   }
 }
-export async function getToolsContext(request?: Request, options: { write?: boolean; templateAdmin?: boolean; suiteAdmin?: boolean } = {}): Promise<ToolsContext> {
+export async function getToolsContext(request?: Request, options: { write?: boolean; templateAdmin?: boolean; suiteAdmin?: boolean; bootstrap?: boolean } = {}): Promise<ToolsContext> {
   const auth = await getToolsAuth()
-  const { data: { user }, error } = await auth.auth.getUser()
-  if (error || !user?.email) throw new ToolsError(401, 'Silakan masuk untuk melanjutkan.', 'AUTH_REQUIRED')
-  const { data, error: dbError } = await supabaseAdmin.rpc('tools_bootstrap', { p_actor: user.id, p_name: user.user_metadata?.name || user.user_metadata?.full_name || user.email.split('@')[0] })
+  // getClaims verifies the JWT signature locally when the project uses asymmetric keys; otherwise it falls back to the Auth server.
+  const { data: session, error } = await auth.auth.getClaims()
+  const claims = session?.claims
+  if (error || !claims?.sub || !claims.email) throw new ToolsError(401, 'Silakan masuk untuk melanjutkan.', 'AUTH_REQUIRED')
+  const user = { id: claims.sub, email: claims.email, user_metadata: (claims.user_metadata ?? {}) as { name?: string; full_name?: string } }
+  // tools_context only reads; tools_bootstrap upserts profile/workspace and runs on first load or for users not set up yet.
+  let { data, error: dbError } = options.bootstrap ? { data: null, error: null } : await supabaseAdmin.rpc('tools_context', { p_actor: user.id })
+  if (options.bootstrap || dbError || !data) ({ data, error: dbError } = await supabaseAdmin.rpc('tools_bootstrap', { p_actor: user.id, p_name: user.user_metadata.name || user.user_metadata.full_name || user.email.split('@')[0] }))
   if(dbError?.message?.includes('TOOLS_ACCOUNT_DISABLED')||data?.is_active===false)throw new ToolsError(403,'Akses akun ini dinonaktifkan. Hubungi admin.','ACCOUNT_DISABLED')
   if (dbError || !data) throw new ToolsError(503, 'Ruang kerja belum tersedia. Hubungi pengelola untuk memeriksa penyiapan aplikasi.', 'SETUP_REQUIRED')
   const workspaces = data.workspaces as ToolsWorkspace[]

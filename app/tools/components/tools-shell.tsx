@@ -8,7 +8,7 @@ import {safeToolsReturn}from '@/lib/tools/policy'
 import styles from '../tools.module.css'
 function subscribeLocation(listener:()=>void){window.addEventListener('popstate',listener);return()=>window.removeEventListener('popstate',listener)}
 
-export function ToolsShell({ title, description, children, section, tools }: { title: string; description?: string; children: ReactNode; section?: 'office' | 'deployments' | 'monitoring' | 'documents'; tools?: ReturnType<typeof useTools> }) {
+export function ToolsShell({ title, description, children, section, tools }: { title: string; description?: string; children: ReactNode; section?: 'office' | 'deployments' | 'monitoring' | 'documents' | 'files'; tools?: ReturnType<typeof useTools> }) {
   const pathname = usePathname()
   const router = useRouter()
   const [leaving,setLeaving]=useState(false),[logoutError,setLogoutError]=useState('')

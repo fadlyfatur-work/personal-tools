@@ -1,2 +1,5 @@
-import { OfficeWorkspace } from '../workspace'
-export default function Page() { return <OfficeWorkspace mode="followups" /> }
+import { FollowupRadar } from './radar'
+
+export default function Page() {
+  return <FollowupRadar />
+}
