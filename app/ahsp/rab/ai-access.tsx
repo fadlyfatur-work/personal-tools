@@ -73,7 +73,7 @@ export function AiAccessDialog({ ai, open, onClose, disabled }: { ai: AiAccess; 
   const dialog = useRef<HTMLDialogElement>(null)
   const [settings, setSettings] = useState(false)
   useEffect(() => { const el = dialog.current; if (open && el && !el.open) el.showModal(); if (!open && el?.open) el.close() }, [open])
-  return <dialog ref={dialog} className={styles.accessDialog} aria-labelledby="ai-access-title" onCancel={onClose} onClose={() => { if (open) onClose() }}>
+  return <dialog ref={dialog} className={styles.accessDialog} aria-labelledby="ai-access-title" onCancel={event => { if (event.target === event.currentTarget) onClose() }} onClose={event => { if (event.target === event.currentTarget && open) onClose() }}>
     <header className={styles.dialogHeader}><h2 id="ai-access-title">AI</h2><button type="button" aria-label="Tutup menu AI" onClick={onClose}><X size={20} aria-hidden="true" /></button></header>
     <div className={styles.dialogBody}>
       {!ai.unlocked ? <>

@@ -55,11 +55,11 @@ async function main() {
     await page.goto(origin + '/ahsp/rab')
     await page.getByLabel('Dokumen Excel').setInputFiles(file)
     await page.getByRole('button', { name: 'Baca dan cocokkan', exact: true }).click()
-    await page.getByText(/^Pencocokan selesai\. Periksa/).waitFor()
+    await page.getByText(/^Pencocokan selesai\.$/).waitFor()
   }
   try {
     await upload(fixture('usage-source', [a, a, b, c]))
-    const next = page.getByRole('button', { name: 'Lanjut ke rekap penggunaan komponen', exact: true })
+    const next = page.getByRole('button', { name: 'Rekap komponen', exact: true })
     assert.equal(await next.isEnabled(), true)
     await next.click()
     const panel = page.getByRole('region', { name: 'Rekap penggunaan komponen', exact: true })
@@ -119,7 +119,7 @@ async function main() {
     assert.equal((zip.file('xl/workbook.xml').asText().match(/<sheet /g) || []).length, 9)
     assert.match(zip.file('xl/worksheets/sheet7.xml').asText(), /<c r="D3"[^>]*><v>3<\/v>/)
     assert.ok(zip.file('xl/worksheets/sheet6.xml').asText().includes('<v>1200</v>'))
-    await panel.getByRole('button', { name: 'Kembali ke rekonsiliasi', exact: true }).click()
+    await panel.getByRole('button', { name: 'Kembali ke hasil', exact: true }).click()
     await page.getByText('Rekap penggunaan komponen sudah disertakan pada unduhan.', { exact: false }).waitFor()
     await page.getByRole('button', { name: /^Cocok \(/ }).click()
     await page.getByRole('group', { name: 'Jenis komponen U.01', exact: true }).first().getByText('Tenaga kerja (2)', { exact: true }).waitFor()
@@ -142,7 +142,7 @@ async function main() {
     await page.getByRole('button', { name: 'Batalkan pasangan', exact: true }).first().click()
     assert.equal(await page.getByText('Rekap penggunaan komponen sudah disertakan pada unduhan.', { exact: false }).count(), 0, 'Editing reconciliation invalidates previous usage')
     const changed = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Selesai dan unduh Excel', exact: true }).click()
+    await page.getByRole('button', { name: 'Unduh Excel', exact: true }).click()
     await (await changed).saveAs(root + '/usage-invalidated.xlsx')
     assert.equal((new PizZip(fs.readFileSync(root + '/usage-invalidated.xlsx')).file('xl/workbook.xml').asText().match(/<sheet /g) || []).length, 6)
     failure = true
@@ -157,7 +157,7 @@ async function main() {
     assert.equal(await download.isEnabled(), true)
     await upload(fixture('usage-no-match', [{ ...a, name: 'Pekerjaan unik yang tidak ada 999XYZ', unit: 'XYZ' }]))
     assert.equal(await next.isDisabled(), true)
-    assert.equal(await page.getByRole('button', { name: 'Selesai dan unduh Excel', exact: true }).isEnabled(), true)
+    assert.equal(await page.getByRole('button', { name: 'Unduh Excel', exact: true }).isEnabled(), true)
     const many = Array.from({ length: 25 }, (_, i) => ({ ...a, id: uuid(i + 10), code: `P.${i + 1}`, name: `Pekerjaan pagination komponen ${i + 1}` }))
     responseAnalyses = many.map(item => ({ item, analysis: item, status: 'extracted', components: [resource('tenaga', 'Pekerja', 'OH'), resource('tenaga', `Tenaga khusus ${item.code}`, 'OH')], excluded_components: 0, note: '' }))
     await page.unroute('**/api/ahsp/rab')
@@ -199,12 +199,12 @@ async function main() {
       }
     }
     gate = new Promise(resolve => { release = resolve })
-    await panel.getByRole('button', { name: 'Kembali ke rekonsiliasi', exact: true }).click()
+    await panel.getByRole('button', { name: 'Kembali ke hasil', exact: true }).click()
     await next.click()
     await panel.getByText(/Memuat rincian AHSP/).waitFor()
-    await panel.getByRole('button', { name: 'Kembali ke rekonsiliasi', exact: true }).click()
+    await panel.getByRole('button', { name: 'Kembali ke hasil', exact: true }).click()
     release()
-    await page.getByRole('heading', { name: 'Lanjutkan hasil rekonsiliasi', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Rekap komponen', exact: true }).waitFor()
     gate = Promise.resolve()
     responseAnalyses = analyses
     await page.unroute('**/api/ahsp/rab')
