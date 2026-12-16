@@ -69,3 +69,12 @@ assert.equal(ai.providerReason({error:{message:'bad key k-123 sent'}},'k-123'),'
 assert.equal(ai.providerReason([{error:{message:'models/x is not found'}}],'k'),'models/x is not found','Gemini may wrap the error in an array')
 assert.equal(ai.providerReason({error:{message:'x'.repeat(500)}},'k').length,300)
 assert.equal(ai.providerReason('nope','k'),'')
+// Gemini Interactions API (endpoint ending in /interactions): {model, input} in, outputs[].text back
+{
+  const conn={provider:'gemini',endpoint:'https://generativelanguage.googleapis.com/v1beta/interactions',model:'gemini-4-hydrogen'}
+  const req=plain(ai.buildRequest(conn,'k','halo'))
+  assert.equal(req.url,conn.endpoint);assert.equal(req.headers['x-goog-api-key'],'k')
+  assert.deepEqual(req.body,{model:'gemini-4-hydrogen',input:'halo'})
+  assert.equal(ai.extractText('gemini',{id:'i1',outputs:[{type:'thought',summary:'...'},{type:'text',text:'OK'}]}),'OK')
+  assert.equal(ai.extractText('gemini',{candidates:[{content:{parts:[{text:'lama'}]}}]}),'lama','generateContent still works')
+}

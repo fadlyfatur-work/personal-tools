@@ -65,6 +65,8 @@ export function keyRequiredFor(previousEndpoint: string | null, nextEndpoint: st
 
 export function buildRequest(connection: AiConnection, apiKey: string, content: string): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {
   const url = connection.endpoint.replaceAll('{model}', encodeURIComponent(connection.model))
+  // Gemini Interactions API (newer models such as gemini-4-*) takes {model, input}; generateContent takes contents.
+  if (connection.provider === 'gemini' && /\/interactions\/?$/.test(new URL(url).pathname)) return { url, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: { model: connection.model, input: content } }
   if (connection.provider === 'gemini') return { url, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: { contents: [{ role: 'user', parts: [{ text: content }] }], generationConfig: { temperature: 0.2 } } }
   if (connection.provider === 'anthropic') return { url, headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body: { model: connection.model, max_tokens: 8000, temperature: 0.2, messages: [{ role: 'user', content }] } }
   return { url, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` }, body: { model: connection.model, temperature: 0.2, messages: [{ role: 'user', content }] } }
@@ -72,7 +74,8 @@ export function buildRequest(connection: AiConnection, apiKey: string, content: 
 
 type Json = Record<string, unknown>
 export function extractText(provider: AiProvider, body: Json): string {
-  const b = body as { choices?: { message?: { content?: string } }[]; candidates?: { content?: { parts?: { text?: string }[] } }[]; content?: { type?: string; text?: string }[] }
+  const b = body as { outputs?: { type?: string; text?: string }[]; choices?: { message?: { content?: string } }[]; candidates?: { content?: { parts?: { text?: string }[] } }[]; content?: { type?: string; text?: string }[] }
+  if (provider === 'gemini' && Array.isArray(b.outputs)) return b.outputs.filter(part => part.type === 'text').map(part => part.text ?? '').join('')
   if (provider === 'gemini') return b.candidates?.[0]?.content?.parts?.map(part => part.text ?? '').join('') ?? ''
   if (provider === 'anthropic') return b.content?.filter(part => part.type === 'text').map(part => part.text ?? '').join('') ?? ''
   return b.choices?.[0]?.message?.content ?? ''
