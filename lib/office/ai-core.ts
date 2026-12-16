@@ -74,8 +74,9 @@ export function buildRequest(connection: AiConnection, apiKey: string, content: 
 
 type Json = Record<string, unknown>
 export function extractText(provider: AiProvider, body: Json): string {
-  const b = body as { outputs?: { type?: string; text?: string }[]; choices?: { message?: { content?: string } }[]; candidates?: { content?: { parts?: { text?: string }[] } }[]; content?: { type?: string; text?: string }[] }
-  if (provider === 'gemini' && Array.isArray(b.outputs)) return b.outputs.filter(part => part.type === 'text').map(part => part.text ?? '').join('')
+  const b = body as { steps?: { type?: string; content?: { type?: string; text?: string }[] }[]; choices?: { message?: { content?: string } }[]; candidates?: { content?: { parts?: { text?: string }[] } }[]; content?: { type?: string; text?: string }[] }
+  // Interactions API: text lives in steps[type=model_output].content[type=text]; thought steps are skipped.
+  if (provider === 'gemini' && Array.isArray(b.steps)) return b.steps.filter(step => step.type === 'model_output').flatMap(step => step.content ?? []).filter(part => part.type === 'text').map(part => part.text ?? '').join('')
   if (provider === 'gemini') return b.candidates?.[0]?.content?.parts?.map(part => part.text ?? '').join('') ?? ''
   if (provider === 'anthropic') return b.content?.filter(part => part.type === 'text').map(part => part.text ?? '').join('') ?? ''
   return b.choices?.[0]?.message?.content ?? ''

@@ -75,6 +75,7 @@ assert.equal(ai.providerReason('nope','k'),'')
   const req=plain(ai.buildRequest(conn,'k','halo'))
   assert.equal(req.url,conn.endpoint);assert.equal(req.headers['x-goog-api-key'],'k')
   assert.deepEqual(req.body,{model:'gemini-4-hydrogen',input:'halo'})
-  assert.equal(ai.extractText('gemini',{id:'i1',outputs:[{type:'thought',summary:'...'},{type:'text',text:'OK'}]}),'OK')
+  // docs: steps[type=model_output].content[type=text].text; thought steps carry a summary, not text
+  assert.equal(ai.extractText('gemini',{object:'interaction',status:'completed',steps:[{type:'thought',summary:[{type:'text',text:'pikir'}]},{type:'model_output',content:[{type:'text',text:'O'},{type:'text',text:'K'}]}]}),'OK')
   assert.equal(ai.extractText('gemini',{candidates:[{content:{parts:[{text:'lama'}]}}]}),'lama','generateContent still works')
 }
