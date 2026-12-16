@@ -5,7 +5,7 @@ import { useOffice } from '@/app/office/ui/shell'
 import { EmptyState, Modal, SearchBox, Skeleton, Spinner, Toolbar, ui } from '@/app/office/ui'
 import type { OfficeRecord } from '@/lib/office/domain'
 import { meetingDate, meetingDraft, toMeetingRecord, type MeetingDraft } from '@/lib/office/meeting-note'
-import { today, useOfficeApi, type Detail } from '../workspace'
+import { today, useOfficeApi, type Detail } from '../editors'
 import { useDebounced } from '../use-debounced'
 import m from './meetings.module.css'
 

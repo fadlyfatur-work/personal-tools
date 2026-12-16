@@ -2,14 +2,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RequireAccount, useOffice } from '@/app/office/ui/shell'
-import { SidePanel, Skeleton, Spinner, Tabs, Toolbar, ui } from '@/app/office/ui'
+import { Modal, SidePanel, Skeleton, Spinner, Tabs, Toolbar, ui } from '@/app/office/ui'
 import { createSaveQueue, type SaveState } from './save-queue'
 
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseBrowser } from '@/lib/supabaseBrowser'
 import { canEdit, isOverdue, statusLabels } from '@/lib/office/domain'
 import type { BoardCard } from '@/lib/office/server'
-import { Activities, Attachments, Editor, Followups, Message, displayTime, initial, today, useOfficeApi, type Api, type Detail, type Draft, type Member } from '../workspace'
+import { ActivityReport, Activities, Attachments, Editor, Followups, Message, displayTime, initial, today, useOfficeApi, type Api, type Detail, type Draft, type Member } from '../editors'
 import s from '@/app/tools/tools.module.css'
 import b from './board.module.css'
 
@@ -73,6 +73,7 @@ function BoardPage() {
   const [filters, setFilters] = useState<Filters>(readFilters)
   const [selected, setSelected] = useState<string | null>(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('task'))
   const closePanel = useCallback(() => setSelected(null), [])
+  const [reporting, setReporting] = useState(false)
   const [error, setError] = useState('')
   const [online, setOnline] = useState<{ id: string; name: string }[]>([])
   useEffect(() => { writeUrl(filters, selected) }, [filters, selected])
@@ -190,6 +191,7 @@ function BoardPage() {
           <button aria-pressed={filters.view === 'status'} onClick={() => set({ view: 'status' })}>Per status</button>
           <button aria-pressed={filters.view === 'person'} onClick={() => set({ view: 'person' })}>Per personil</button>
         </div>
+        <button type="button" className={ui.ghost} onClick={() => setReporting(true)}>Laporan</button>
         {writable && <button className={s.button} onClick={() => setSelected('new')}>Buat task lengkap</button>}
       </div>
 
@@ -225,7 +227,7 @@ function BoardPage() {
             })}
           </div>}
     </>}
-  </div>{selected && data && <TaskDrawer key={selected} id={selected} api={api} workspaceId={tools.workspaceId} board={data} onSelect={setSelected} onClose={closePanel} />}</div></RequireAccount>
+  </div>{selected && data && <TaskDrawer key={selected} id={selected} api={api} workspaceId={tools.workspaceId} board={data} onSelect={setSelected} onClose={closePanel} />}</div><Modal title="Laporan aktivitas" open={reporting} wide onClose={() => setReporting(false)}>{reporting && <ActivityReport />}</Modal></RequireAccount>
 }
 
 type CellProps = {

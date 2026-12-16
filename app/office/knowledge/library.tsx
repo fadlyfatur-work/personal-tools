@@ -1,28 +1,30 @@
 'use client'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { QueryClient, QueryClientProvider, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useCallback, useMemo, useState } from 'react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { RequireAccount, useOffice } from '@/app/office/ui/shell'
-import { Toolbar, ui } from '@/app/office/ui'
-
+import { EmptyState, Modal, SearchBox, Skeleton, Tabs, Toolbar, ui } from '@/app/office/ui'
 import type { OfficeRecord } from '@/lib/office/domain'
-import { Message, displayTime, useOfficeApi, type Detail } from '../workspace'
+import { Message, OfficeEditor, displayTime, useOfficeApi, type Detail } from '../editors'
 import { useDebounced } from '../use-debounced'
-import s from '@/app/tools/tools.module.css'
-import k from './knowledge.module.css'
+import ed from '../editors.module.css'
 
 type Reference = { kind: 'task' | 'meeting' | 'template'; id?: string; code?: string }
 type Status = 'published' | 'draft' | 'archived'
 const PAGE = 50
-const STATUSES: [Status, string][] = [['published', 'Terbit'], ['draft', 'Draft'], ['archived', 'Arsip']]
+const STATUSES: { id: Status; label: string }[] = [{ id: 'published', label: 'Terbit' }, { id: 'draft', label: 'Draft' }, { id: 'archived', label: 'Arsip' }]
 const text = (value: unknown) => String(value ?? '')
 const excerpt = (row: OfficeRecord) => text(row.data.content).replace(/\s+/g, ' ').trim().slice(0, 150)
 const linkHref = (link: Reference) => link.kind === 'template' ? `/office/letters?surat=${encodeURIComponent(link.code ?? '')}` : link.kind === 'task' ? `/office/tasks?task=${link.id}` : `/office/meetings?meeting=${link.id}`
 const linkLabel = (link: Reference) => link.kind === 'template' ? 'Template terkait' : link.kind === 'task' ? 'Task terkait' : 'Rapat terkait'
+function setParam(id: string | null) {
+  const url = new URL(window.location.href)
+  if (id) url.searchParams.set('article', id); else url.searchParams.delete('article')
+  window.history.replaceState(null, '', url)
+}
 
 export function KnowledgeLibrary() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30000, retry: 1 } } }))
-  return <QueryClientProvider client={client}><LibraryPage /></QueryClientProvider>
+  return <RequireAccount feature="Pengetahuan"><LibraryPage /></RequireAccount>
 }
 
 function LibraryPage() {
@@ -34,7 +36,10 @@ function LibraryPage() {
   const [status, setStatus] = useState<Status>('published')
   const [category, setCategory] = useState('')
   const [selected, setSelected] = useState<string | null>(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('article'))
+  const [adding, setAdding] = useState(false)
   const [seen, setSeen] = useState<string[]>([])
+  const open = (id: string | null) => { setSelected(id); setParam(id) }
+  const close = useCallback(() => { setSelected(null); setParam(null) }, [])
 
   const list = useInfiniteQuery({
     queryKey: ['articles', ws, search, status, category],
@@ -48,61 +53,43 @@ function LibraryPage() {
   if (found.some(name => !seen.includes(name))) setSeen([...new Set([...seen, ...found])].sort())
   const writable = tools.context?.role !== 'viewer'
 
-  return <RequireAccount feature="Pengetahuan"><Toolbar title="Pengetahuan"/><div className={ui.page}>
-    <div className={k.layout}>
-      <aside className={k.side} aria-label="Kategori">
-        <h2>Kategori</h2>
-        <button className={k.cat} aria-pressed={!category} onClick={() => setCategory('')}>Semua kategori</button>
-        {seen.map(name => <button key={name} className={k.cat} aria-pressed={category === name} onClick={() => setCategory(category === name ? '' : name)}>{name}</button>)}
-      </aside>
-
-      <section className={k.main}>
-        <div className={k.top}>
-          <label className={k.search}><span className={k.sr}>Cari artikel</span><input className={s.input} type="search" placeholder="Cari judul, isi, atau tag. Contoh: SPPD, kurva S" value={q} onChange={e => setQ(e.target.value)} /></label>
-          {writable && <Link className={s.button} href="/office/knowledge?view=list">Tulis artikel</Link>}
-        </div>
-        <div className={k.pills} role="group" aria-label="Status artikel">
-          {STATUSES.map(([key, label]) => <button key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label}</button>)}
-        </div>
-
-        {list.isPending ? <p role="status">Memuat artikel…</p> : list.isError ? <><Message error={list.error.message} /><button className={s.secondary} onClick={() => void list.refetch()}>Coba lagi</button></> : rows.length === 0 ? <p className={s.empty}>{search || category ? 'Tidak ada artikel yang cocok.' : status === 'published' ? 'Belum ada artikel terbit.' : 'Tidak ada artikel pada status ini.'}</p> : <ul className={k.grid}>
-          {rows.map(row => <li key={row.id}><button className={k.card} data-draft={row.status === 'draft' || undefined} onClick={() => setSelected(row.id)}>
-            {text(row.data.category) && <span className={k.chip}>{text(row.data.category)}</span>}
-            <strong>{row.title}</strong>
-            <span className={k.excerpt}>{excerpt(row) || 'Belum ada isi.'}</span>
-            {((row.data.tags as string[] | undefined) ?? []).length > 0 && <span className={k.tags}>{(row.data.tags as string[]).slice(0, 4).map(tag => <span key={tag} className={k.chip} data-tone="soft">#{tag}</span>)}</span>}
-            <span className={k.meta}>{row.visibility === 'private' ? 'Pribadi' : 'Workspace'} · diperbarui {displayTime(row.updated_at)}</span>
-          </button></li>)}
-        </ul>}
-        {list.hasNextPage && <button className={s.secondary} disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{list.isFetchingNextPage ? 'Memuat…' : 'Tampilkan lebih banyak'}</button>}
-      </section>
-    </div>
-    {selected && <Reader key={selected} id={selected} api={api} workspaceId={ws} onClose={() => setSelected(null)} />}
-  </div></RequireAccount>
+  return <>
+    <Toolbar title="Pengetahuan">
+      <SearchBox label="Cari judul, isi, atau tag" value={q} onChange={setQ} />
+      {seen.length > 0 && <select className={ui.input} aria-label="Kategori" value={category} onChange={e => setCategory(e.target.value)}><option value="">Semua kategori</option>{seen.map(name => <option key={name} value={name}>{name}</option>)}</select>}
+      {writable && <button type="button" className={ui.button} onClick={() => setAdding(true)}>Tulis artikel</button>}
+    </Toolbar>
+    <Tabs tabs={STATUSES} value={status} onChange={next => setStatus(next as Status)} />
+    {list.isPending ? <Skeleton rows={6} /> : list.isError ? <div className={ui.page}><Message error={list.error.message} /><button className={ui.secondary} onClick={() => void list.refetch()}>Coba lagi</button></div>
+      : rows.length === 0 ? <EmptyState title={search || category ? 'Tidak ada artikel yang cocok. Ubah kata kunci atau kategori.' : status === 'published' ? 'Belum ada artikel terbit. Tulis catatan atau panduan pertama untuk tim.' : 'Tidak ada artikel pada status ini.'} action={!search && !category && status === 'published' && writable ? <button type="button" className={ui.button} onClick={() => setAdding(true)}>Tulis artikel</button> : undefined} />
+      : rows.map(row => <button key={row.id} type="button" className={`${ui.row} ${ed.listRow}`} aria-current={row.id === selected || undefined} onClick={() => open(row.id)}>
+        <span className={ed.rowMain}><strong>{row.title}</strong><small>{excerpt(row) || 'Belum ada isi.'}</small></span>
+        {text(row.data.category) && <span className={ed.chip}>{text(row.data.category)}</span>}
+        <span className={ed.caption}>{row.visibility === 'private' ? 'Pribadi' : 'Workspace'} · {displayTime(row.updated_at)}</span>
+      </button>)}
+    {list.hasNextPage && <div className={ui.page}><button className={ui.secondary} disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{list.isFetchingNextPage ? 'Memuat…' : 'Tampilkan lebih banyak'}</button></div>}
+    {selected && <Reader key={selected} id={selected} onClose={close} />}
+    <Modal title="Tulis artikel" open={adding} wide onClose={() => setAdding(false)}>
+      {adding && <OfficeEditor kind="knowledge" onClose={saved => { setAdding(false); if (saved?.id) open(saved.id) }} />}
+    </Modal>
+  </>
 }
 
-function Reader({ id, api, workspaceId, onClose }: { id: string; api: ReturnType<typeof useOfficeApi>; workspaceId: string; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const dialog = ref.current; if (dialog && !dialog.open) dialog.showModal() }, [])
-  const detail = useQuery({ queryKey: ['article', workspaceId, id], queryFn: () => api<Detail>(`/api/office/knowledge/${id}?history=skip`) })
+function Reader({ id, onClose }: { id: string; onClose: () => void }) {
+  const tools = useOffice()
+  const api = useOfficeApi(tools.workspaceId)
+  const [editing, setEditing] = useState(false)
+  const detail = useQuery({ queryKey: ['article', tools.workspaceId, id], queryFn: () => api<Detail>(`/api/office/knowledge/${id}?history=skip`), retry: false })
   const record = detail.data?.record
   const links = (record?.data.links ?? []) as Reference[]
-  return <dialog ref={ref} className={k.reader} aria-labelledby="article-title" onClose={onClose} onClick={e => { if (e.target === e.currentTarget) ref.current?.close() }}>
-    <div className={k.readerInner}>
-      <header className={k.readerHead}>
-        <div>
-          {record && <p className={k.meta}>{text(record.data.category) || 'Tanpa kategori'} · revisi {record.revision} · {displayTime(record.updated_at)}</p>}
-          <h2 id="article-title">{record?.title ?? 'Memuat artikel…'}</h2>
-        </div>
-        <button className={s.secondary} onClick={() => ref.current?.close()}>Tutup</button>
-      </header>
-      {detail.isError && <Message error={detail.error.message} />}
-      {record && <>
-        {((record.data.tags as string[] | undefined) ?? []).length > 0 && <p className={k.tags}>{(record.data.tags as string[]).map(tag => <span key={tag} className={k.chip} data-tone="soft">#{tag}</span>)}</p>}
-        <div className={k.body}>{text(record.data.content) || 'Belum ada isi.'}</div>
-        {links.length > 0 && <section><h3>Tautan terkait</h3><ul className={k.links}>{links.map((link, index) => <li key={index}><Link href={linkHref(link)}>{linkLabel(link)}</Link><span className={k.meta}> · akses tujuan diperiksa saat dibuka</span></li>)}</ul></section>}
-        {detail.data?.can_edit && <div className={k.readerActions}><Link className={s.button} href={`/office/knowledge?view=list&article=${record.id}`}>Sunting artikel</Link></div>}
-      </>}
-    </div>
-  </dialog>
+  const tags = (record?.data.tags as string[] | undefined) ?? []
+  return <Modal title={editing ? `Sunting ${record?.title ?? 'artikel'}` : record?.title ?? 'Memuat artikel…'} open wide onClose={onClose}>
+    {detail.isError && <Message error={detail.error.message} />}
+    {editing ? <OfficeEditor kind="knowledge" id={id} onClose={() => setEditing(false)} /> : record && <div className={ed.form}>
+      <p className={ed.caption}>{text(record.data.category) || 'Tanpa kategori'} · revisi {record.revision} · {displayTime(record.updated_at)}{tags.length > 0 && ` · ${tags.map(tag => `#${tag}`).join(' ')}`}</p>
+      <div className={ed.plain}>{text(record.data.content) || 'Belum ada isi.'}</div>
+      {links.length > 0 && <section className={ed.section}><h3>Tautan terkait</h3><ul className={ed.list}>{links.map((link, index) => <li key={index}><Link href={linkHref(link)}>{linkLabel(link)}</Link></li>)}</ul></section>}
+      {detail.data?.can_edit && <div className={ed.actions}><button type="button" className={ui.button} onClick={() => setEditing(true)}>Sunting artikel</button></div>}
+    </div>}
+  </Modal>
 }

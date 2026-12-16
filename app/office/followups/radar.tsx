@@ -1,14 +1,12 @@
 'use client'
-import { useMemo, useState } from 'react'
-import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { RequireAccount, useOffice } from '@/app/office/ui/shell'
-import { Toolbar, ui } from '@/app/office/ui'
-
+import { EmptyState, Modal, SearchBox, SidePanel, Skeleton, Tabs, Toolbar, ui } from '@/app/office/ui'
 import { canEdit, statusLabels, type OfficeRecord } from '@/lib/office/domain'
-import { Communications, Message, today, useOfficeApi } from '../workspace'
-import s from '@/app/tools/tools.module.css'
-import r from './radar.module.css'
+import { Communications, Message, OfficeEditor, today, useOfficeApi } from '../editors'
+import ed from '../editors.module.css'
 
 type Tab = 'late' | 'today' | 'week' | 'open' | 'done'
 type Board = { context: { userId: string; role: string; workspaceId: string }; cards: { id: string; title: string }[] }
@@ -34,10 +32,14 @@ function inTab(row: OfficeRecord, tab: Tab, now: string) {
   if (tab === 'week') return due >= now && due <= addDays(now, 7)
   return true
 }
+function setParam(id: string | null) {
+  const url = new URL(window.location.href)
+  if (id) url.searchParams.set('followup', id); else url.searchParams.delete('followup')
+  window.history.replaceState(null, '', url)
+}
 
 export function FollowupRadar() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30000, retry: 1 } } }))
-  return <QueryClientProvider client={client}><RadarPage /></QueryClientProvider>
+  return <RequireAccount feature="Tindak lanjut"><RadarPage /></RequireAccount>
 }
 
 function RadarPage() {
@@ -50,9 +52,12 @@ function RadarPage() {
   const board = useQuery({ queryKey: ['board', tools.workspaceId], queryFn: () => api<Board>('/api/office/board') })
   const [tab, setTab] = useState<Tab>('late')
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('followup'))
+  const [editing, setEditing] = useState(false), [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const now = today()
+  const open = (id: string | null) => { setSelected(id); setEditing(false); setParam(id) }
+  const close = useCallback(() => { setSelected(null); setEditing(false); setParam(null) }, [])
 
   const save = useMutation({
     mutationFn: ({ row, data }: Patch) => api(`/api/office/followups/${row.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'save', revision: row.revision, data: { ...row.data, ...data } }) }),
@@ -77,49 +82,50 @@ function RadarPage() {
       .sort((a, b) => String(a.data.due_date).localeCompare(String(b.data.due_date)))
   }, [all, tab, query, now])
   const current = all.find(row => row.id === selected) ?? null
+  // A ?followup= id that is not in this list just clears itself.
+  useEffect(() => { if (rows.data && selected && !current) setParam(null) }, [rows.data, selected, current])
   const actor = { userId: board.data?.context.userId ?? '', workspaceId: tools.workspaceId || board.data?.context.workspaceId || '', role: board.data?.context.role ?? 'viewer' }
   const editable = (row: OfficeRecord) => canEdit(actor, row)
   const taskTitle = (row: OfficeRecord) => (row.task_id && titles.get(row.task_id)) || 'Task terkait'
+  const writable = actor.role !== 'viewer'
 
-  return <RequireAccount feature="Tindak lanjut"><Toolbar title="Tindak lanjut"/><div className={ui.page}>
-    {rows.isPending ? <p role="status">Memuat tindak lanjut…</p> : rows.isError ? <><Message error={rows.error.message} /><button className={s.secondary} onClick={() => void rows.refetch()}>Coba lagi</button></> : <>
-      <div className={r.toolbar}>
-        <label className={r.search}><span className={r.sr}>Cari tindak lanjut</span><input className={s.input} type="search" placeholder="Cari perihal atau pihak" value={query} onChange={e => setQuery(e.target.value)} /></label>
-        {actor.role !== 'viewer' && <Link className={s.button} href="/office/followups?view=list">Tambah tindak lanjut</Link>}
+  return <>
+    <Toolbar title="Tindak lanjut">
+      <SearchBox label="Cari perihal atau pihak" value={query} onChange={setQuery} />
+      {writable && <button type="button" className={ui.button} onClick={() => setAdding(true)}>Tambah tindak lanjut</button>}
+    </Toolbar>
+    <div className={ed.split}>
+      <div className={ed.main}>
+        <Tabs tabs={TABS.map(([id, label]) => ({ id, label: `${label} ${counts[id]}` }))} value={tab} onChange={next => setTab(next as Tab)} />
+        <div className={ui.page}><Message error={error} /></div>
+        {rows.isPending ? <Skeleton rows={6} /> : rows.isError ? <div className={ui.page}><Message error={rows.error.message} /><button className={ui.secondary} onClick={() => void rows.refetch()}>Coba lagi</button></div>
+          : visible.length === 0 ? <EmptyState title={all.length === 0 ? 'Belum ada tindak lanjut. Catat pihak yang perlu dihubungi untuk sebuah task.' : 'Tidak ada tindak lanjut pada kelompok ini.'} action={all.length === 0 && writable ? <button type="button" className={ui.button} onClick={() => setAdding(true)}>Tambah tindak lanjut</button> : undefined} />
+          : visible.map(row => {
+            const due = String(row.data.due_date ?? ''), late = !closed(row.status) && due < now
+            return <button key={row.id} type="button" className={`${ui.row} ${ed.listRow}`} aria-current={row.id === selected || undefined} onClick={() => open(row.id)}>
+              <span className={ed.rowMain}><strong>{row.title}</strong><small>{String(row.data.contact ?? '')} · {taskTitle(row)}</small></span>
+              <span className={ed.chip} data-tone={late ? 'danger' : undefined}>{closed(row.status) ? statusLabels[row.status] ?? row.status : dueText(due, now)}</span>
+            </button>
+          })}
       </div>
-      <div className={r.tabs} role="tablist" aria-label="Kelompok tindak lanjut">
-        {TABS.map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} data-tone={key === 'late' ? 'danger' : undefined} onClick={() => setTab(key)}>{label} <b>{counts[key]}</b></button>)}
-      </div>
-      <Message error={error} />
-      <div className={r.layout}>
-        <div className={r.tableWrap}>
-          {visible.length === 0 ? <p className={s.empty}>{all.length === 0 ? 'Belum ada tindak lanjut. Tambahkan dari halaman task atau tombol di atas.' : 'Tidak ada tindak lanjut pada kelompok ini.'}</p> : <table className={r.table}>
-            <thead><tr><th scope="col" style={{ width: '34%' }}>Perihal</th><th scope="col" style={{ width: '20%' }}>Pihak dihubungi</th><th scope="col" style={{ width: '16%' }}>Target</th><th scope="col" style={{ width: '30%' }}>Status</th></tr></thead>
-            <tbody>{visible.map(row => {
-              const due = String(row.data.due_date ?? ''), late = !closed(row.status) && due < now
-              return <tr key={row.id} data-selected={row.id === selected || undefined}>
-                <td><button className={r.rowButton} aria-pressed={row.id === selected} onClick={() => setSelected(row.id)}>{row.title}</button><span className={r.sub}>Task: {taskTitle(row)}</span></td>
-                <td>{String(row.data.contact ?? '')}</td>
-                <td><span className={r.chip} data-tone={late ? 'danger' : undefined}>{closed(row.status) ? due : dueText(due, now)}</span></td>
-                <td><span className={r.chip}>{statusLabels[row.status] ?? row.status}</span></td>
-              </tr>
-            })}</tbody>
-          </table>}
-          <p className={r.note}>Pengingat otomatis dikirim ke PIC task sehari setelah target respons.</p>
-        </div>
-
-        <aside className={r.panel} aria-label="Tindak lanjut terpilih">
-          {!current ? <p className={r.note}>Pilih satu tindak lanjut untuk melihat riwayat komunikasi dan mencatat respons.</p> : <>
-            <div><h2>{current.title}</h2><p className={r.note}>Diminta {String(current.data.requested_on)} · target {String(current.data.due_date)} · {String(current.data.contact)}</p><Link href={`/office/tasks?task=${current.task_id}`}>Buka task: {taskTitle(current)}</Link></div>
-            {editable(current) && !closed(current.status) && <div className={r.actions}>
-              <button className={r.done} disabled={save.isPending} onClick={() => save.mutate({ row: current, data: { status: 'done' } })}>Sudah dibalas</button>
-              <button className={s.secondary} disabled={save.isPending} onClick={() => save.mutate({ row: current, data: { due_date: addDays(String(current.data.due_date) < now ? now : String(current.data.due_date), 3) } })}>Tunda 3 hari</button>
-            </div>}
-            {editable(current) && closed(current.status) && <button className={s.secondary} disabled={save.isPending} onClick={() => save.mutate({ row: current, data: { status: 'waiting' } })}>Buka kembali</button>}
-            <Communications key={current.id} api={api as Parameters<typeof Communications>[0]['api']} id={current.id} editable={editable(current)} />
-          </>}
-        </aside>
-      </div>
-    </>}
-  </div></RequireAccount>
+      <SidePanel title={current?.title ?? 'Tindak lanjut'} open={Boolean(current)} onClose={close}>
+        {current && (editing ? <OfficeEditor key={current.id} kind="followups" id={current.id} onClose={() => setEditing(false)} /> : <>
+          <p className={ui.muted}>{String(current.data.contact)} · diminta {String(current.data.requested_on)} · target {String(current.data.due_date)} · {statusLabels[current.status] ?? current.status}</p>
+          {current.task_id && <Link href={`/office/tasks?task=${current.task_id}`}>Buka task: {taskTitle(current)}</Link>}
+          {String(current.data.result ?? '') && <p className={ed.plain}>{String(current.data.result)}</p>}
+          {editable(current) && <div className={ed.actions}>
+            {!closed(current.status) && <button type="button" className={ui.button} disabled={save.isPending} onClick={() => save.mutate({ row: current, data: { status: 'done' } })}>Sudah dibalas</button>}
+            {!closed(current.status) && <button type="button" className={ui.secondary} disabled={save.isPending} onClick={() => save.mutate({ row: current, data: { due_date: addDays(String(current.data.due_date) < now ? now : String(current.data.due_date), 3) } })}>Tunda 3 hari</button>}
+            {closed(current.status) && <button type="button" className={ui.secondary} disabled={save.isPending} onClick={() => save.mutate({ row: current, data: { status: 'waiting' } })}>Buka kembali</button>}
+            <button type="button" className={ui.ghost} onClick={() => setEditing(true)}>Sunting</button>
+          </div>}
+          <Communications key={current.id} api={api} id={current.id} editable={editable(current)} />
+          <p className={ed.caption}>Pengingat otomatis dikirim ke PIC task sehari setelah target respons.</p>
+        </>)}
+      </SidePanel>
+    </div>
+    <Modal title="Tambah tindak lanjut" open={adding} onClose={() => setAdding(false)}>
+      {adding && <OfficeEditor kind="followups" onClose={saved => { setAdding(false); if (saved?.id) open(saved.id) }} />}
+    </Modal>
+  </>
 }
