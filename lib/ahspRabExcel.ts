@@ -1,5 +1,5 @@
 import PizZip from 'pizzip'
-import { detectRabMapping, RAB_MAX_BYTES, RAB_MAX_ROWS, rabColumn, rabColumnIndex, rabRecap, rabPrimary, rabPercent, rabAmountWarning, rabDifferences, type RabSheet, type RabCell, type RabRow } from './ahspRab'
+import { type AhspMatchMode, detectRabMapping, RAB_MAX_BYTES, RAB_MAX_ROWS, rabColumn, rabColumnIndex, rabRecap, rabPrimary, rabPercent, rabAmountWarning, rabDifferences, type RabSheet, type RabCell, type RabRow } from './ahspRab'
 import type { RabUsageReport } from './ahspRabUsage'
 
 const MAX_EXPANDED = 40 * 1024 * 1024
@@ -83,14 +83,17 @@ export function readRabWorkbook(bytes: Uint8Array): RabSheet[] {
 
 type ExportCell = string | number | null
 type ExportSheet = { name: string; rows: ExportCell[][]; widths: number[]; headers: number[]; merges?: string[]; heights?: Record<number, number>; money?: Set<string>; styles?: Record<string, number>; archiveRows?: Set<number>; freeze: number; filter?: string }
-export type RabExportContext = { filename: string; sheets: { name: string; lastRow: number; start: number }[]; catalogAt: string; completed: boolean; usage?: RabUsageReport }
+export type RabExportContext = { filename: string; sheets: { name: string; lastRow: number; start: number }[]; catalogAt: string; completed: boolean; usage?: RabUsageReport; mode?: AhspMatchMode }
 const escapeXml = (text: string) => text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 export function exportRabWorkbook(rows: RabRow[], context: RabExportContext): Uint8Array {
   const recap = rabRecap(rows)
   const documentRows = rows.filter(row => row.document)
   const status = (row: RabRow) => row.excluded ? 'Dikecualikan' : row.noMatch ? 'Tidak ada kecocokan · sudah diperiksa' : ({ pending: 'Belum dicocokkan', review: 'Perlu ditinjau', missing: 'Belum ditemukan', matched: row.candidate && rabPrimary(row.candidate) ? 'Cocok regulasi utama' : 'Cocok regulasi tambahan' })[row.status]
-  const header = ['Kode sumber', 'Uraian sumber', 'Satuan sumber', 'Volume', 'Harga Satuan (Rupiah)', 'Total Harga (Rupiah)', 'Kode AHSP', 'Uraian hasil rekonsiliasi', 'Satuan AHSP', 'Regulasi', 'Status regulasi', 'Status kecocokan', 'Keputusan', 'Penyelesaian perbedaan', 'Catatan pembacaan']
-  const detail = (row: RabRow): ExportCell[] => [row.code, row.name, row.unit, row.volume, row.price, row.total, row.candidate?.code ?? '', row.candidate?.name ?? '', row.candidate?.unit ?? '', row.candidate?.regulation ?? '', row.candidate?.regulation_status ?? '', status(row), row.manual ? 'Manual' : row.candidate ? 'Otomatis' : '', row.resolution, [row.document ? `${row.document.filename}, halaman ${row.document.page}` : "", row.exclusion, ...row.issues, row.reviewed ? '' : 'Pembacaan belum dikonfirmasi', ...(row.candidate ? rabDifferences(row, row.candidate) : []), rabAmountWarning(row)].filter(Boolean).join('; ')]
+  const umum = context.mode === 'umum'
+  const keep = (_: unknown, col: number) => !umum || col < 3 || col > 5
+  const header = ['Kode sumber', 'Uraian sumber', 'Satuan sumber', 'Volume', 'Harga Satuan (Rupiah)', 'Total Harga (Rupiah)', 'Kode AHSP', 'Uraian hasil rekonsiliasi', 'Satuan AHSP', 'Regulasi', 'Status regulasi', 'Status kecocokan', 'Keputusan', 'Penyelesaian perbedaan', 'Catatan pembacaan'].filter(keep)
+  const notes = (row: RabRow) => [row.document ? `${row.document.filename}, halaman ${row.document.page}` : "", row.exclusion, ...row.issues, row.reviewed ? '' : 'Pembacaan belum dikonfirmasi', ...(row.candidate ? rabDifferences(row, row.candidate) : []), umum ? '' : rabAmountWarning(row)].filter(Boolean).join('; ')
+  const detail = (row: RabRow): ExportCell[] => [row.code, row.name, row.unit, row.volume, row.price, row.total, row.candidate?.code ?? '', row.candidate?.name ?? '', row.candidate?.unit ?? '', row.candidate?.regulation ?? '', row.candidate?.regulation_status ?? '', status(row), row.manual ? 'Manual' : row.candidate ? 'Otomatis' : '', row.resolution, notes(row)].filter(keep)
   const summary: ExportSheet = { name: 'Rekapitulasi', rows: [], widths: [44, 24, 38, 24], headers: [], merges: [], heights: {}, money: new Set(), freeze: 1 }
   const section = (title: string) => {
     if (summary.rows.length) summary.rows.push([])
@@ -124,7 +127,7 @@ export function exportRabWorkbook(rows: RabRow[], context: RabExportContext): Ui
   for (const [title, result] of [
     ['Item diperiksa', recap.total], ['Total item cocok', `${recap.primary + recap.additional} (${rabPercent(recap.percent + recap.additionalPercent)}%)`], ['Cocok regulasi utama', `${recap.primary} (${rabPercent(recap.percent)}%)`],
     ['Cocok regulasi tambahan', `${recap.additional} (${rabPercent(recap.additionalPercent)}%)`], ['Perlu ditinjau', recap.review], ['Belum ditemukan', recap.missing], ['Sudah diperiksa tanpa kecocokan', recap.checkedMissing], ['Belum dicocokkan', recap.pending], ['Baris dikecualikan', recap.excluded],
-    ['Total harga (Rp)', recap.amount],
+    ...(umum ? [] : [['Total harga (Rp)', recap.amount]]),
   ] as [string, ExportCell][]) {
     const r = pair(title, result, 30, false)
     if (title === 'Total harga (Rp)') summary.money!.add(`B${r}`)
@@ -139,9 +142,14 @@ export function exportRabWorkbook(rows: RabRow[], context: RabExportContext): Ui
   }
   section('CATATAN PEMBACAAN DAN REKONSILIASI')
   pair('Dasar persentase', 'Jumlah item cocok pada kelompok regulasi / seluruh item diperiksa. Item belum selesai tetap masuk penyebut.', 44)
+  if (umum) {
+    pair('Hasil', 'Sheet Hasil memuat daftar sumber berurutan beserta pasangan AHSP yang telah ditetapkan cocok. Item tanpa pasangan dibiarkan kosong.', 44)
+    pair('Kode sumber', 'Kode yang sama persis dengan kode AHSP dipakai lebih dulu; uraian dan satuan tetap diperiksa.', 44)
+  } else {
   pair('Pekerjaan pengganti', 'Kode dan uraian pada Final RAB memakai pasangan yang telah ditetapkan cocok. Item tanpa pasangan memakai data sumber; kolom regulasi dibiarkan kosong.', 56)
   pair('Satuan dan angka sumber', 'Satuan, volume, harga satuan, dan total sumber tidak dikonversi saat memilih pasangan AHSP, termasuk bila satuan AHSP berbeda.', 44)
   pair(documentRows.length ? 'Pembacaan AI' : 'Rumus sumber', documentRows.length ? 'Angka mengikuti pembacaan yang telah dikonfirmasi. Nilai tidak terbaca tetap kosong. Selisih Volume × Harga Satuan dicatat tanpa menimpa total sumber.' : 'Nilai hasil tersimpan dibaca tanpa menghitung ulang Excel. Selisih Volume × Harga Satuan dicatat tanpa menimpa total sumber.', 44)
+  }
   if (context.usage) {
     section('CAKUPAN REKAP PENGGUNAAN KOMPONEN')
     pair('Pekerjaan cocok', context.usage.matched, 30, false)
@@ -151,7 +159,8 @@ export function exportRabWorkbook(rows: RabRow[], context: RabExportContext): Ui
     pair('AHSP unik', context.usage.uniqueJobs, 30, false)
     pair('Dasar hitungan penggunaan', 'Total dipakai menghitung baris RAB. Item pekerjaan/AHSP menghitung analisis unik beserta versi regulasinya. Komponen berulang dihitung sekali per baris RAB. Tidak menghitung kuantitas atau biaya komponen.', 68)
   }
-  const detailSheet = (name: string, group: RabRow[]): ExportSheet => ({ name, rows: [header, ...group.map(detail)], widths: header.map((_, col) => [1, 7, 13, 14].includes(col) ? 60 : 23), headers: [1], heights: { 1: 36 }, freeze: 1, filter: `A1:O${group.length + 1}`, money: new Set(group.flatMap((_, i) => [`E${i + 2}`, `F${i + 2}`])), styles: Object.fromEntries([['B1', 14], ['H1', 15], ...group.flatMap((_, i) => [[`B${i+2}`, 8], [`H${i+2}`, 9]])]) })
+  const wide = umum ? [1, 4, 10, 11] : [1, 7, 13, 14], pairCol = umum ? 'E' : 'H'
+  const detailSheet = (name: string, group: RabRow[]): ExportSheet => ({ name, rows: [header, ...group.map(detail)], widths: header.map((_, col) => wide.includes(col) ? 60 : 23), headers: [1], heights: { 1: 36 }, freeze: 1, filter: `A1:${rabColumn(header.length)}${group.length + 1}`, money: new Set(umum ? [] : group.flatMap((_, i) => [`E${i + 2}`, `F${i + 2}`])), styles: Object.fromEntries([['B1', 14], [`${pairCol}1`, 15], ...group.flatMap((_, i) => [[`B${i+2}`, 8], [`${pairCol}${i+2}`, 9]])]) })
   const active = rows.filter(row => !row.excluded)
   const finalRows: ExportCell[][] = [
     ['FINAL RAB'], [`File sumber: ${context.filename}`],
@@ -165,7 +174,12 @@ export function exportRabWorkbook(rows: RabRow[], context: RabExportContext): Ui
     ['JUMLAH HARGA', null, null, null, null, null, active.some(row => row.total !== null) ? active.reduce((n, row) => n + (row.total ?? 0), 0) : null],
   ]
   const finalSheet: ExportSheet = { name: 'Final RAB', rows: finalRows, widths: [18, 54, 54, 12, 24, 22, 24, 24], headers: [1, 6, finalRows.length], heights: { 1: 32, 2: 26, 3: 32, 4: 38, 6: 36 }, merges: ['A1:H1', 'A2:H2', 'A3:H3', 'A4:H4', `A${finalRows.length}:F${finalRows.length}`], freeze: 6, filter: `A6:H${6 + active.length}`, money: new Set([...active.flatMap((_, i) => [`E${i + 7}`, `G${i + 7}`]), `G${finalRows.length}`]), styles: Object.fromEntries([['B6', 14], ['C6', 15], ...active.flatMap((_, i) => [[`B${i+7}`, 8], [`C${i+7}`, 9]])]), archiveRows: new Set(active.flatMap((row, i) => row.status === 'matched' && row.candidate && !rabPrimary(row.candidate) ? [i+7] : [])) }
-  const sheets: ExportSheet[] = [summary, detailSheet('Regulasi Utama', primary), detailSheet('Regulasi Tambahan', additional), detailSheet('Belum Cocok', unresolved), detailSheet('Dikecualikan', rows.filter(r => r.excluded)), finalSheet]
+  const resultHeader = ['Kode sumber', 'Uraian sumber', 'Satuan sumber', 'Kode AHSP', 'Item AHSP', 'Satuan AHSP', 'Regulasi', 'Status', 'Catatan']
+  const resultSheet: ExportSheet = { name: 'Hasil', rows: [resultHeader, ...active.map(row => {
+    const matched = row.status === 'matched' ? row.candidate : null
+    return [row.code, row.originalName, row.unit, matched?.code ?? '', matched?.name ?? '', matched?.unit ?? '', matched?.regulation ?? '', status(row), notes(row)]
+  })], widths: [18, 60, 14, 18, 60, 14, 22, 26, 60], headers: [1], heights: { 1: 36 }, freeze: 1, filter: `A1:I${active.length + 1}`, styles: Object.fromEntries([['B1', 14], ['E1', 15], ...active.flatMap((_, i) => [[`B${i+2}`, 8], [`E${i+2}`, 9]])]), archiveRows: new Set(active.flatMap((row, i) => row.status === 'matched' && row.candidate && !rabPrimary(row.candidate) ? [i+2] : [])) }
+  const sheets: ExportSheet[] = [summary, detailSheet('Regulasi Utama', primary), detailSheet('Regulasi Tambahan', additional), detailSheet('Belum Cocok', unresolved), detailSheet('Dikecualikan', rows.filter(r => r.excluded)), umum ? resultSheet : finalSheet]
   if (context.usage) {
     const usage = context.usage
     const table = (name: string, headers: string[], values: ExportCell[][], widths: number[]): ExportSheet => ({ name, rows: [headers, ...values], widths, headers: [1], heights: { 1: 40 }, freeze: 1, filter: `A1:${rabColumn(headers.length)}${values.length + 1}` })

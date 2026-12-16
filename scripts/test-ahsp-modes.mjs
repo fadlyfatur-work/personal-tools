@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
+import PizZip from 'pizzip'
 
 function load(file, imports) {
   const exports = {}
@@ -57,4 +58,25 @@ const rabMatch = rab.matchRabRow(coded, cat)
 out = rab.matchAhspRow(coded, cat, 'rab')
 assert.deepEqual([out.status, out.candidate?.id], [rabMatch.status, rabMatch.candidate?.id], 'rab ignores code')
 assert.equal(rab.detectRabMapping(sheetOf([['No', 'Nama Pekerjaan', 'Satuan'], ['1', 'Galian tanah', 'm3']], ['A', 'B', 'C'])).name, 'B', 'detect item header')
-console.log('PASS: Task 1 mode extraction and matching.')
+
+// Task 2: Umum Excel export
+const xlsx = load('lib/ahspRabExcel.ts', { pizzip: PizZip, './ahspRab': rab })
+const matchedRow = { ...base, code: '2.2.1.4.2', name: 'Beton mutu rendah fc 10 MPa manual', unit: 'm3', price: 125000, volume: 2, total: 250000, status: 'matched', candidate: cat[0] }
+const openRow = { ...base, id: 'Data:B3:3', row: 3, code: '', name: 'Pagar kawat duri', unit: 'bh', status: 'review', candidate: null }
+const context = { filename: 'daftar.xlsx', sheets: [{ name: 'Data', lastRow: 3, start: 2 }], catalogAt: '2026-12-16', completed: true }
+const workbook = bytes => {
+  const zip = new PizZip(bytes)
+  const names = [...zip.file('xl/workbook.xml').asText().matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1])
+  const sheets = Object.fromEntries(names.map((name, i) => [name, zip.file(`xl/worksheets/sheet${i + 1}.xml`).asText()]))
+  const firstRow = name => [...sheets[name].split('</row>')[0].matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map(m => m[1])
+  return { names, text: Object.values(sheets).join(''), firstRow }
+}
+const umumBook = workbook(xlsx.exportRabWorkbook([matchedRow, openRow], { ...context, mode: 'umum' }))
+assert.ok(umumBook.names.includes('Hasil'), 'umum sheets: Hasil')
+assert.ok(!umumBook.names.includes('Final RAB'), 'umum sheets: no Final RAB')
+for (const money of ['Harga Satuan (Rupiah)', 'Total Harga (Rupiah)', 'Total harga']) assert.ok(!umumBook.text.includes(money), `umum no money: ${money}`)
+assert.deepEqual(umumBook.firstRow('Hasil'), ['Kode sumber', 'Uraian sumber', 'Satuan sumber', 'Kode AHSP', 'Item AHSP', 'Satuan AHSP', 'Regulasi', 'Status', 'Catatan'], 'umum hasil header')
+assert.ok(umumBook.text.includes('Cocok regulasi utama') && umumBook.text.includes('Pagar kawat duri'), 'umum hasil rows')
+const rabBook = workbook(xlsx.exportRabWorkbook([matchedRow, openRow], context))
+assert.ok(rabBook.names.includes('Final RAB') && rabBook.text.includes('Harga Satuan (Rupiah)'), 'rab unchanged')
+console.log('PASS: Task 1 mode extraction and matching; Task 2 Umum export.')
