@@ -45,8 +45,15 @@ export function validEndpoint(value: string) {
   const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
   if (host === 'localhost' || /\.(local|localhost|internal)$/.test(host) || !host.includes('.') && !host.includes(':')) return false
   if (PRIVATE_V4.some(pattern => pattern.test(host))) return false
-  if (host.includes(':') && (host === '::1' || /^(fc|fd|fe80)/.test(host) || host === '::')) return false
+  // IPv6: only global unicast (2000::/3) outside 6to4, which can embed a private v4 address; mapped ::ffff: forms are refused.
+  if (host.includes(':') && (!/^[23][0-9a-f]{3}:/.test(host) || host.startsWith('2002:'))) return false
   return true
+}
+
+// A stored API key follows endpoint edits on the same host only; a new host must come with the key typed again.
+export function keyRequiredFor(previousEndpoint: string | null, nextEndpoint: string) {
+  if (!previousEndpoint) return true
+  try { return new URL(previousEndpoint).host !== new URL(nextEndpoint).host } catch { return true }
 }
 
 export function buildRequest(connection: AiConnection, apiKey: string, content: string): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {

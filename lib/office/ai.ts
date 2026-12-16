@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { ToolsError } from '@/lib/tools/server'
-import { AI_FEATURES, buildRequest, composePrompt, extractText, openKey, promptFor, sealKey, validEndpoint, type AiConnection, type AiFeature, type AiProvider } from './ai-core'
+import { AI_FEATURES, buildRequest, composePrompt, extractText, openKey, promptFor, sealKey, keyRequiredFor, validEndpoint, type AiConnection, type AiFeature, type AiProvider } from './ai-core'
 
 // OFFICE_AI_SECRET is optional; the key is derived per purpose, so sharing the documents secret is safe.
 function secret() {
@@ -31,7 +31,12 @@ export async function saveAiSettings(input: { provider: AiProvider; endpoint: st
   if (!validEndpoint(input.endpoint)) throw new ToolsError(400, 'Endpoint harus alamat https publik.', 'AI_ENDPOINT_INVALID')
   const row: Record<string, unknown> = { id: 1, provider: input.provider, endpoint: input.endpoint, model: input.model, updated_by: userId, updated_at: new Date().toISOString() }
   if (input.api_key) row.key_ciphertext = sealKey(input.api_key, secret())
-  else if (!(await aiStatus())) throw new ToolsError(400, 'API key wajib diisi saat pertama kali menyimpan.', 'AI_KEY_REQUIRED')
+  else {
+    const { data: current, error: readError } = await supabaseAdmin.from('office_ai_settings').select('endpoint, key_ciphertext').eq('id', 1).maybeSingle()
+    dbError(readError)
+    if (!current?.key_ciphertext) throw new ToolsError(400, 'API key wajib diisi saat pertama kali menyimpan.', 'AI_KEY_REQUIRED')
+    if (keyRequiredFor(current.endpoint, input.endpoint)) throw new ToolsError(400, 'Host endpoint berubah. Isi ulang API key untuk endpoint baru.', 'AI_KEY_REQUIRED')
+  }
   const { error } = input.api_key
     ? await supabaseAdmin.from('office_ai_settings').upsert(row)
     : await supabaseAdmin.from('office_ai_settings').update(row).eq('id', 1)

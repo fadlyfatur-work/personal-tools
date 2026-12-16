@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RequireAccount, useOffice } from '@/app/office/ui/shell'
 import { Modal, SidePanel, Skeleton, Spinner, Tabs, Toolbar, ui } from '@/app/office/ui'
-import { createSaveQueue, type SaveState } from './save-queue'
+import { createSaveQueue, flushBeforeClose, type SaveState } from './save-queue'
 
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseBrowser } from '@/lib/supabaseBrowser'
@@ -348,12 +348,12 @@ function DetailForm({ api, board, detail, editable, flushRef, onSaved, onReload 
   const [committedStatus, setCommittedStatus] = useState(record?.status)
   // Text and simple fields autosave as one patch on blur or close; status stays an explicit action.
   const [queue] = useState(() => record ? createSaveQueue(async (patch, revision) => {
-    const saved = await api<{ revision: number }>(`/api/office/tasks/${record.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'save', revision, data: { ...(patch.data as Draft), status: record.status } }) })
+    const saved = await api<{ revision: number }>(`/api/office/tasks/${record.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'save', revision, data: patch.data as Draft }) })
     return { revision: saved.revision }
   }, record.revision) : null)
   useEffect(() => queue?.onState(state => { setSaveState(state); if (state === 'saved') { setSavedAt(new Date()); void onReload() } }), [queue, onReload])
   const statusChanged = Boolean(record) && draft.status !== committedStatus
-  useEffect(() => { flushRef.current = async () => { if (queue && !statusChanged && queue.pending()) await queue.flush() } }, [flushRef, queue, statusChanged])
+  useEffect(() => { flushRef.current = () => flushBeforeClose(queue, statusChanged, () => window.confirm('Perubahan status dan isian sesudahnya belum disimpan. Tutup dan buang perubahan itu?')) }, [flushRef, queue, statusChanged])
   function change(next: Draft) { setDraft(next); if (next.status === committedStatus) queue?.set('data', next) }
   function autosave() { if (queue && !statusChanged && queue.pending()) void queue.flush().catch(e => setError((e as Error).message)) }
   async function run(body: object) {

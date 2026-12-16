@@ -1,10 +1,10 @@
 'use client'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOffice } from '@/app/office/ui/shell'
 import { EmptyState, Modal, SearchBox, Skeleton, Spinner, Toolbar, ui } from '@/app/office/ui'
 import type { OfficeRecord } from '@/lib/office/domain'
-import { meetingDate, meetingDraft, toMeetingRecord, type MeetingDraft } from '@/lib/office/meeting-note'
+import { meetingDate, meetingDirty, meetingDraft, toMeetingRecord, type MeetingDraft } from '@/lib/office/meeting-note'
 import { today, useOfficeApi, type Detail } from '../editors'
 import { useDebounced } from '../use-debounced'
 import m from './meetings.module.css'
@@ -65,12 +65,14 @@ function MeetingDialog({ id, writable, onClose }: { id: string | null; writable:
   useEffect(() => { if (id && detail.isError) onClose() }, [id, detail.isError, onClose])
   const record = detail.data?.record
   const editable = id ? Boolean(detail.data?.can_edit) : writable
-  return <Modal title={id ? (record?.title || 'Catatan rapat') : 'Catatan rapat baru'} open onClose={onClose} busy={busy} wide>
+  const dirty = useRef(false)
+  return <Modal title={id ? (record?.title || 'Catatan rapat') : 'Catatan rapat baru'} open onClose={() => { if (!dirty.current || window.confirm('Catatan rapat belum disimpan. Tutup dan buang perubahan?')) onClose() }} busy={busy} wide>
     {id && detail.isError ? null : id && !record ? <Skeleton rows={6} /> : <MeetingForm
       initial={record ? { title: record.title || String(record.data.title ?? ''), date: record.data.held_at ? meetingDate(String(record.data.held_at)) : today(), description: String(record.data.discussion ?? '') } : meetingDraft(today())}
       editable={editable}
       aiEnabled={Boolean(ai.data?.enabled) && editable}
       onBusy={setBusy}
+      onDirty={value => { dirty.current = value }}
       onTidy={text => api<{ text: string }>('/api/office/ai/tidy', { method: 'POST', body: JSON.stringify({ text }) }).then(result => result.text)}
       onSave={async draft => {
         await api<OfficeRecord>(`/api/office/meetings${record ? `/${record.id}` : ''}`, { method: record ? 'PATCH' : 'POST', body: JSON.stringify({ action: 'save', revision: record?.revision, data: toMeetingRecord(draft, record?.data) }) })
@@ -81,8 +83,9 @@ function MeetingDialog({ id, writable, onClose }: { id: string | null; writable:
   </Modal>
 }
 
-export function MeetingForm({ initial, editable, aiEnabled, onBusy, onTidy, onSave }: { initial: MeetingDraft; editable: boolean; aiEnabled: boolean; onBusy(busy: boolean): void; onTidy(text: string): Promise<string>; onSave(draft: MeetingDraft): Promise<void> }) {
+export function MeetingForm({ initial, editable, aiEnabled, onBusy, onDirty, onTidy, onSave }: { initial: MeetingDraft; editable: boolean; aiEnabled: boolean; onBusy(busy: boolean): void; onDirty?(dirty: boolean): void; onTidy(text: string): Promise<string>; onSave(draft: MeetingDraft): Promise<void> }) {
   const [draft, setDraft] = useState(initial)
+  useEffect(() => { onDirty?.(meetingDirty(initial, draft)) }, [initial, draft, onDirty])
   const [before, setBefore] = useState<string | null>(null)
   const [state, setState] = useState<'idle' | 'saving' | 'tidying'>('idle')
   const [error, setError] = useState('')

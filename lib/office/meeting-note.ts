@@ -11,7 +11,12 @@ export function meetingDate(iso:string){
 
 // Notes store only a date; 09:00 WIB keeps the day stable in every timezone.
 export function toMeetingRecord(draft:MeetingDraft,previous:Record<string,unknown>={}){
-  return {...previous,title:draft.title.trim(),held_at:`${draft.date}T09:00:00+07:00`,discussion:draft.description}
+  // New notes are shared with the workspace; an existing note keeps its visibility.
+  return {visibility:'workspace',...previous,title:draft.title.trim(),held_at:`${draft.date}T09:00:00+07:00`,discussion:draft.description}
+}
+
+export function meetingDirty(initial:MeetingDraft,draft:MeetingDraft){
+  return initial.title!==draft.title||initial.date!==draft.date||initial.description!==draft.description
 }
 
 export const MEETING_TIDY_PROMPT=[

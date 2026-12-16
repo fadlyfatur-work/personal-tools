@@ -40,3 +40,10 @@ const {officeNav}=loadSuiteModule('app/office/nav.ts')
 const hrefs=role=>JSON.parse(JSON.stringify(officeNav(role).flatMap(g=>g.items.map(i=>i.href))))
 assert.ok(hrefs({account:true,suiteAdmin:true}).includes('/office/settings/ai'))
 assert.ok(!hrefs({account:true,suiteAdmin:false}).includes('/office/settings/ai'))
+// v6 forms that reach local or private v4 hosts are refused; only global unicast v6 passes
+for(const bad of ['https://[::ffff:127.0.0.1]/x','https://[::ffff:7f00:1]/x','https://[2002:7f00:1::]/x','https://[::]/x','https://0.0.0.0/x','https://2130706433/x'])assert.equal(ai.validEndpoint(bad),false,bad)
+assert.equal(ai.validEndpoint('https://[2606:4700::1111]/v1'),true)
+// a stored key only follows the endpoint while the host stays the same
+assert.equal(ai.keyRequiredFor(null,'https://api.openai.com/v1'),true)
+assert.equal(ai.keyRequiredFor('https://api.openai.com/v1/chat','https://api.openai.com/v2/x'),false)
+assert.equal(ai.keyRequiredFor('https://api.openai.com/v1','https://evil.example.com/v1'),true)

@@ -33,15 +33,22 @@ export function RequireAccount({feature,children}:{feature:string;children:React
   return <>{children}</>
 }
 
+// Loading keeps the current scope; the first resolved scope is adopted as is; any later change starts a new generation.
+export function nextScope<T extends {scope:string|null;gen:number}>(prev:T,tools:{context:{userId:string}|null;workspaceId:string;loading:boolean}):T|{scope:string;gen:number}{
+  if(tools.loading&&!tools.context)return prev
+  const scope=officeScope(tools)
+  if(scope===prev.scope)return prev
+  return {scope,gen:prev.scope===null?prev.gen:prev.gen+1}
+}
 export const officeScope=(tools:{context:{userId:string}|null;workspaceId:string})=>`${tools.context?.userId??'guest'}:${tools.workspaceId||''}`
 const newClient=()=>new QueryClient({defaultOptions:{queries:{staleTime:30_000,refetchOnWindowFocus:true}}})
 
 export function OfficeShell({children}:{children:ReactNode}){
   const tools=useTools()
   // Query keys carry the workspace but not the user, so each account+workspace scope gets a fresh cache and remounted pages.
-  const scope=officeScope(tools)
-  const [client,setClient]=useState(()=>({scope,queryClient:newClient()}))
-  if(client.scope!==scope)setClient({scope,queryClient:newClient()})
+  const [client,setClient]=useState(()=>({scope:null as string|null,gen:0,queryClient:newClient()}))
+  const next=nextScope(client,tools)
+  if(next!==client)setClient({...next,queryClient:next.gen===client.gen?client.queryClient:newClient()})
   const queryClient=client.queryClient
   const pathname=usePathname(),router=useRouter()
   const collapsed=useSyncExternalStore(subscribeCollapsed,()=>window.localStorage.getItem(COLLAPSED)==='1',()=>false)
@@ -85,7 +92,7 @@ export function OfficeShell({children}:{children:ReactNode}){
               </div>
             </div>
           </aside>
-          <main id="office-content" className={s.main} data-bottom-nav={account||undefined} tabIndex={-1}><Fragment key={scope}>{children}</Fragment></main>
+          <main id="office-content" className={s.main} data-bottom-nav={account||undefined} tabIndex={-1}><Fragment key={client.gen}>{children}</Fragment></main>
           {account&&<nav className={s.bottomNav} aria-label="Navigasi cepat Office"><ul>{OFFICE_ITEMS.map(item=>{const ItemIcon=icons[item.icon];return <li key={item.href}><Link href={item.href} aria-current={isCurrent(pathname,item.href)?'page':undefined}><ItemIcon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>})}</ul></nav>}
         </div>
       </QueryClientProvider>

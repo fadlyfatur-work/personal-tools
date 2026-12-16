@@ -37,3 +37,10 @@ assert.match(full,/type="date"[^>]*value="2026-12-15"|value="2026-12-15"[^>]*typ
 assert.match(full,/<textarea[^>]*>PEMBAHASAN/)
 assert.ok(!form({aiEnabled:false}).includes('Rapihkan dengan AI'),'AI button hidden without key')
 assert.ok(!form({editable:false}).includes('>Simpan<'),'read-only note has no Simpan')
+// new notes are shared with the workspace so the catalog is a team catalog; an existing private note stays private
+assert.equal(record.visibility,'workspace')
+assert.equal(note.toMeetingRecord({title:'A',date:'2026-12-16',description:'x'},{title:'Lama',visibility:'private'}).visibility,'private')
+// closing asks first only when the note differs from what was opened
+const start={title:'',date:'2026-12-16',description:'PEMBAHASAN'}
+assert.equal(note.meetingDirty(start,{...start}),false)
+assert.equal(note.meetingDirty(start,{...start,description:'PEMBAHASAN\nisi'}),true)
