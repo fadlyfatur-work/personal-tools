@@ -106,3 +106,14 @@ Mode RAB tetap memakai `matchRabRow` tanpa langkah kode.
 - Tes bahwa ekspor dan pencocokan mode RAB tidak berubah.
 - Cek browser: kedua mode dengan Excel contoh, simpan dan buka ulang
   simpanan Umum, simpanan lama terbuka sebagai RAB.
+
+## Tambahan: batas 5.000 baris (permintaan pengguna, 2026-12-16)
+
+- Batas baris Excel naik dari 1.000 menjadi **5.000 baris per sheet**, di
+  kedua mode. Maksimal 3 sheet per unggahan tetap.
+- Sheet dengan baris terakhir berisi melewati 5.000 tidak dapat dipilih.
+  Pesannya: `Sheet <nama> berisi <n> baris. Maks. 5.000 baris per sheet; pisahkan ke sheet lain lalu unggah ulang.`
+  Opsi lama "Lanjutkan dengan 1.000 baris pertama" dihapus.
+- Batas sel terisi saat membaca workbook naik sebanding: 500.000 sel pada
+  5.000 baris pertama, 256 kolom.
+- Batas impor PDF/gambar lewat AI (1.000 item) tidak berubah.
