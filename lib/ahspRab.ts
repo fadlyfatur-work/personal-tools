@@ -243,6 +243,28 @@ export function rabRecap(rows: RabRow[]) {
     amount: active.reduce((sum, row) => sum + (row.total ?? 0), 0), missingAmounts: count(row => row.total === null),
   }
 }
+export function rabStatusLine(recap: ReturnType<typeof rabRecap>): { text: string; done: boolean } {
+  const n = (value: number) => value.toLocaleString('id-ID')
+  const open = Math.max(0, recap.total - recap.primary - recap.additional - recap.checkedMissing - recap.pending)
+  const parts = [
+    open > 0 ? `${n(open)} item perlu ditinjau` : '',
+    recap.pending > 0 ? `${n(recap.pending)} item belum dicocokkan` : '',
+    recap.excludedReview > 0 ? `${n(recap.excludedReview)} baris dikecualikan perlu dicek` : '',
+  ].filter(Boolean)
+  return parts.length ? { text: parts.join(' · '), done: false } : { text: 'Semua item selesai', done: true }
+}
+const differenceTag = (detail: string) => {
+  const unit = detail.match(/^Satuan berbeda: (.+)\.$/)
+  if (unit) return `Satuan beda: ${unit[1]}`
+  if (detail.startsWith('Satuan belum')) return 'Satuan kosong'
+  if (detail.startsWith('Angka spesifikasi')) return 'Spesifikasi beda'
+  if (detail.startsWith('Metode')) return 'Metode beda'
+  if (detail.startsWith('Uraian berbeda')) return 'Uraian beda'
+  return detail
+}
+export function rabDifferenceTags(row: Pick<RabRow, 'name' | 'unit'>, candidate: RabCandidate): { label: string; detail: string }[] {
+  return rabDifferences(row, candidate).map(detail => ({ label: differenceTag(detail), detail }))
+}
 export function confirmRabNoMatch(row: RabRow): RabRow {
   return { ...row, candidate: null, status: 'missing', noMatch: true, manual: true, resolution: '', history: [...row.history, `${new Date().toISOString()}: diperiksa; tidak ada kecocokan, dilewati.`] }
 }
