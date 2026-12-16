@@ -244,6 +244,7 @@ export function rabRecap(rows: RabRow[]) {
   }
 }
 export function rabStatusLine(recap: ReturnType<typeof rabRecap>): { text: string; done: boolean } {
+  if (recap.total === 0) return { text: 'Belum ada item', done: false }
   const n = (value: number) => value.toLocaleString('id-ID')
   const open = Math.max(0, recap.total - recap.primary - recap.additional - recap.checkedMissing - recap.pending)
   const parts = [

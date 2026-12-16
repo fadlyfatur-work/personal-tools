@@ -123,7 +123,7 @@ function AiSource({ file, unlocked, profiles, ocrProfile, jsonProfile, setOcrPro
         <div className={styles.toolbar}><button type="button" className={styles.primary} disabled={locked || !unlocked || !selected.length || !jsonProfile} onClick={() => { void readPages() }}>{busy ? 'Memproses…' : readComplete ? 'Baca ulang halaman' : 'Mulai pembacaan'}</button>{readComplete && <button type="button" disabled={locked} onClick={() => { if (window.confirm('Ubah pilihan halaman? Daftar item akan dikosongkan.')) { setReadComplete(false); setText(''); setItems([]); setConfirmed(false) } }}>Ubah pilihan halaman</button>}</div>
         
         <h3>2 Periksa teks</h3><label>Teks sumber<textarea rows={12} value={text} disabled={locked || !readComplete} onChange={event => { setText(event.target.value); setItems([]); setConfirmed(false) }} maxLength={AI_LIMITS.text} placeholder="Teks setiap halaman akan ditampilkan di sini." /></label>
-        <p className={styles.help}>Penanda HALAMAN menghubungkan item ke halamannya.</p>
+        <p className={styles.help}>Penanda HALAMAN menghubungkan item ke halamannya. Teks ini dikirim ke penyedia AI saat Anda menyusun daftar item.</p>
         <button type="button" disabled={locked || !unlocked || !readComplete || !text.trim() || !jsonProfile} onClick={() => { void structure() }}>{busy ? 'Memproses…' : 'Susun daftar item'}</button>
       </div>
     </div>

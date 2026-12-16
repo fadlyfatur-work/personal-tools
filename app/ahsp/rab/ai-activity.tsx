@@ -22,7 +22,7 @@ export default function AiActivity({ traces }: { traces: ActivityTrace[] }) {
   }
   return <section className={styles.activity} aria-labelledby="ai-activity-title">
     <h3 id="ai-activity-title">Aktivitas <span>{traces.length} panggilan{traces.some(item => item.pending) ? ' · sedang berjalan' : ''}</span></h3>
-    <p className={styles.help}>Tersimpan selama halaman terbuka, maks. 30 panggilan. Kunci API disamarkan.</p>
+    <p className={styles.help}>Tersimpan selama halaman terbuka, maks. 30 panggilan. Kunci API disamarkan. Isi dokumen bisa tampil di log.</p>
     <div className={styles.toolbar}>
       <label>Filter aktivitas<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">Semua tahap</option><option value="ocr">OCR</option><option value="structure">Teks → JSON</option><option value="error">Gagal / dibatalkan</option></select></label>
       <button type="button" disabled={!traces.length} onClick={() => downloadAiLog('aktivitas-api-ai.json', traces)}><DownloadSimple size={16} aria-hidden="true" />Unduh log</button>

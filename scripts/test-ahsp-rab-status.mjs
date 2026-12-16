@@ -18,6 +18,7 @@ assert.deepEqual(plain(rab.rabStatusLine({ ...base, primary: 40, checkedMissing:
 assert.equal(rab.rabStatusLine({ ...base, pending: 5, excludedReview: 0 }).text, '38 item perlu ditinjau · 5 item belum dicocokkan')
 assert.deepEqual(plain(rab.rabStatusLine({ ...base, primary: 38, checkedMissing: 3, excludedReview: 0, pending: 2 })), { text: '2 item belum dicocokkan', done: false })
 assert.equal(rab.rabStatusLine({ ...base, total: 1500, excludedReview: 0 }).text, '1.500 item perlu ditinjau')
+assert.deepEqual(plain(rab.rabStatusLine({ ...base, total: 0, review: 0, missing: 0, excludedReview: 0 })), { text: 'Belum ada item', done: false }, 'No active items is not done')
 
 const candidate = { id: 'c', code: '1.22', name: 'Koordinator Manajemen dan Keselamatan Lalu Lintas (KMKL)', unit: 'Orang-Bulan', regulation: 'SE 47/2026', regulation_status: '' }
 const row = { name: 'Koordinator Manajemen dan Keselamatan Lalu Lintas', unit: 'LS' }
