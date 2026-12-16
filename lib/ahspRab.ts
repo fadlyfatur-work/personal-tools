@@ -3,6 +3,7 @@ import { AHSP_ACTIVE_REGULATIONS, parseAhspSearch } from './ahsp'
 export const RAB_MAX_ROWS = 1000
 export const RAB_MAX_SHEETS = 3
 export const RAB_MAX_BYTES = 10 * 1024 * 1024
+export type AhspMatchMode = 'umum' | 'rab'
 export const RAB_FIELDS = { name: 'Uraian pekerjaan', code: 'Kode', unit: 'Satuan', volume: 'Volume', price: 'Harga Satuan (Rupiah)', total: 'Total Harga (Rupiah)' } as const
 export type RabCandidate = { id: string; code: string; name: string; unit: string; regulation: string; regulation_status: string }
 export type RabCell = { text: string; value: number | null; formula: boolean; error?: boolean }
@@ -88,7 +89,7 @@ export function detectRabMapping(sheet: Pick<RabSheet, 'cells' | 'columns' | 'me
   let header = 0, score = 0
   for (let row = 1; row <= Math.min(60, sheet.lastRow); row++) {
     const texts = sheet.columns.map(col => rabText(sheet.cells[`${col}${row}`]?.text ?? ''))
-    const s = texts.reduce((n, text) => n + (/uraian|jenis pekerjaan/.test(text) ? 3 : /satuan|kuantitas|volume|^vol$|harga|kode/.test(text) ? 1 : 0), 0)
+    const s = texts.reduce((n, text) => n + (/uraian|jenis pekerjaan|nama pekerjaan|^item$|deskripsi/.test(text) ? 3 : /satuan|kuantitas|volume|^vol$|harga|kode/.test(text) ? 1 : 0), 0)
     if (s > score) { score = s; header = row }
   }
   if (header) {
@@ -96,7 +97,7 @@ export function detectRabMapping(sheet: Pick<RabSheet, 'cells' | 'columns' | 'me
     for (const merge of sheet.merges) if (merge.from <= header && merge.to >= header && merge.to <= header + 4) mapping.start = Math.max(mapping.start, merge.to + 1)
     for (const col of sheet.columns) {
       const text = rabText(Array.from({ length: Math.min(4, mapping.start - header) }, (_, n) => sheet.cells[`${col}${header + n}`]?.text ?? '').join(' '))
-      if (/uraian|jenis pekerjaan/.test(text)) mapping.name = col
+      if (/uraian|jenis pekerjaan|nama pekerjaan|^item$|deskripsi/.test(text)) mapping.name = col
       else if (/jumlah.*harga|biaya|^total$/.test(text)) mapping.total = col
       else if (/harga satuan/.test(text)) mapping.price = col
       else if (/kuantitas|volume|^vol$/.test(text)) mapping.volume = col
@@ -120,7 +121,8 @@ export function detectRabMapping(sheet: Pick<RabSheet, 'cells' | 'columns' | 'me
   return mapping
 }
 
-export function extractRabRows(sheet: RabSheet, mapping: RabMapping): RabRow[] {
+export function extractRabRows(sheet: RabSheet, sourceMapping: RabMapping, mode: AhspMatchMode = 'rab'): RabRow[] {
+  const mapping: RabMapping = mode === 'umum' ? { ...sourceMapping, volume: '', price: '', total: '' } : sourceMapping
   const result: RabRow[] = []
   const consumed = new Set<number>()
   const last = Math.min(RAB_MAX_ROWS, sheet.lastRow)
@@ -178,7 +180,7 @@ export function extractRabRows(sheet: RabSheet, mapping: RabMapping): RabRow[] {
     }
     const item = read(row, name, `${mapping.name}${row}`)
     const helper = /^b$/i.test(name) && /^c$/i.test(item.unit) && /^a$/i.test(item.code)
-    const hasFacts = Boolean(item.unit && item.unit !== '-') || [item.volume, item.price, item.total].some(v => v !== null)
+    const hasFacts = Boolean(item.unit && item.unit !== '-') || (mode === 'umum' ? Boolean(item.code.trim()) : [item.volume, item.price, item.total].some(v => v !== null))
     const priced = hasRabPrice(item.price, item.raw.price)
     if (!item.excluded && !priced && (!hasFacts || helper)) { item.excluded = true; item.reviewed = helper; item.exclusion = helper ? 'Baris penunjuk kolom Excel.' : 'Tidak memiliki satuan atau angka pendukung; periksa apakah judul atau pekerjaan, termasuk kelompok berkode.' }
     result.push(item)
@@ -231,6 +233,19 @@ export function matchRabRow(row: RabRow, catalog: RabCandidate[]): RabRow {
   const distinct = new Set(exact.map(c => `${rabText(c.name)}:${rabUnit(c.unit)}`))
   const candidate = row.reviewed && exact.length && distinct.size === 1 ? exact.find(rabPrimary) ?? exact[0] : null
   return { ...row, candidates: candidates.slice(0, 8), candidate, status: candidate ? 'matched' : candidates.length || !row.reviewed ? 'review' : 'missing' }
+}
+export function matchAhspRow(row: RabRow, catalog: RabCandidate[], mode: AhspMatchMode = 'rab'): RabRow {
+  const code = rabText(row.code)
+  if (mode === 'rab' || !code || row.excluded || row.manual || row.noMatch) return matchRabRow(row, catalog)
+  const coded = catalog.filter(candidate => rabText(candidate.code) === code)
+  if (!coded.length) return matchRabRow(row, catalog)
+  const primary = coded.filter(rabPrimary)
+  const pool = primary.length ? primary : coded
+  if (pool.length > 1) return { ...row, candidates: pool.slice(0, 8), candidate: null, status: 'review' }
+  const entry = pool[0]
+  const similar = rabUnit(row.unit) === rabUnit(entry.unit) || rabSuggestions(row.name, [entry], 'like').length > 0 || rabSuggestions(row.name, [entry], 'phrases').length > 0
+  const candidates = [entry, ...coded.filter(candidate => candidate !== entry)].slice(0, 8)
+  return similar && row.reviewed ? { ...row, candidates, candidate: entry, status: 'matched' } : { ...row, candidates, candidate: null, status: 'review' }
 }
 export function rabRecap(rows: RabRow[]) {
   const active = rows.filter(row => !row.excluded)
