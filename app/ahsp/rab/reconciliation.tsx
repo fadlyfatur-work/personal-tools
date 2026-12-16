@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, DownloadSimple, X } from '@phosphor-icons/react'
+import { Check, DownloadSimple, Robot, X } from '@phosphor-icons/react'
 import { ahspPhraseSearchError } from '@/lib/ahsp'
 import { RAB_FIELDS as fields, RAB_MAX_BYTES, RAB_MAX_ROWS, RAB_MAX_SHEETS, extractRabRows, matchRabRow, includeRabRows, confirmRabNoMatch, groupRabRows, updateRabGroup, rabRowKey, rabPercent, rabMoney, rabRecap, rabPrimary, rabDifferences, rabSuggestions, rabText, rabUnit, rabAmountWarning, type RabSheet, type RabMapping, type RabRow, type RabCandidate } from '@/lib/ahspRab'
 import { readRabWorkbook, exportRabWorkbook } from '@/lib/ahspRabExcel'
@@ -16,6 +16,7 @@ import type { RabUsageReport } from '@/lib/ahspRabUsage'
 import ItemComponents, { useRabComponents } from './item-components'
 import SavedSessions from './saved-sessions'
 import AiImport, { type AiSourceFile } from './ai-import'
+import { AiAccessDialog, useAiAccess } from './ai-access'
 import type { RabSavedSession } from '@/lib/ahspRabStorage'
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 5 })
@@ -68,6 +69,8 @@ export default function RabReconciliation() {
   const [restoring, setRestoring] = useState(false)
   const [aiSource, setAiSource] = useState<AiSourceFile | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const ai = useAiAccess(setAiBusy)
   const occurrenceDialog = useRef<HTMLDialogElement>(null)
   const editDialog = useRef<HTMLDialogElement>(null)
   const searchDialog = useRef<HTMLDialogElement>(null)
@@ -343,7 +346,7 @@ export default function RabReconciliation() {
 
   return <main className={`${base.page} ${styles.app} ${swiss.page}`} data-theme={appearance.mode} data-palette={appearance.palette}><div className={base.container}>
     <header className={base.header} data-ahsp-header><Link href="/ahsp" onClick={e => { if (dirty.current && !window.confirm('Perubahan terakhir belum disimpan atau diunduh. Tinggalkan halaman?')) e.preventDefault() }}>Kembali ke katalog AHSP</Link>
-      <AppearancePicker appearance={appearance} />
+      <div className={swiss.headerTools}><button type="button" className={swiss.approvalIcon} aria-haspopup="dialog" onClick={() => setAiOpen(true)}><Robot size={20} aria-hidden="true" />AI</button><AppearancePicker appearance={appearance} /></div>
       <div data-ahsp-heading><h1>Pencocokan Master AHSP</h1><p>Cocokkan pekerjaan dari Excel, PDF, atau gambar dengan SE 47/2026 dan Permen 08/2023. Referensi tambahan ditampilkan terpisah.</p></div>
     </header>
     {(rows.length > 0 || phase === 'matching') && <section className={styles.summary} aria-label="Rekapitulasi pencocokan" data-rab-summary aria-live="polite" aria-busy={phase === 'reading' || phase === 'matching'}>
@@ -368,7 +371,8 @@ export default function RabReconciliation() {
     {(phase === 'empty' || phase === 'reading') && <section className={styles.panel} data-rab-panel aria-labelledby="upload-title"><h2 id="upload-title">Unggah dokumen</h2><p>Excel .xlsx, PDF, PNG, JPG, atau WebP · maksimal 10 MB.</p><p>Excel: pilih 1–3 sheet, maksimal baris 1–1.000 per sheet. PDF/gambar: pilih maksimal 10 halaman, dengan hasil maksimal 1.000 item.</p><p>Excel dibaca di browser. Pada jalur AI, halaman gambar dan teks terpilih dikirim ke penyedia yang Anda atur.</p><label>Dokumen RAB<input ref={input} type="file" accept=".xlsx,.pdf,.png,.jpg,.jpeg,.webp,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,image/png,image/jpeg,image/webp" disabled={phase === 'reading' || aiBusy} onChange={e => { void upload(e.target.files?.[0]) }} /></label>{phase === 'reading' && <><p className={base.loadingIndicator} role="status"><span className={base.spinner} aria-hidden="true" />Membaca workbook…</p><button type="button" onClick={reset}>Batalkan</button></>}</section>}
     {!aiSource && <SavedSessions activeId={sessionId} disabled={phase === 'reading' || phase === 'matching' || restoring} current={phase === 'results' ? { filename, sheets: chosen, selected, rows, catalogAt, limitedAccepted, duplicatesAccepted, usageReport } : null} onRestore={restoreSession} onSaved={session => { setSessionId(session.id); dirty.current = false }} />}
     </div>
-    <AiImport source={aiSource} disabled={phase === 'reading' || phase === 'matching' || restoring} onBusy={setAiBusy} onClear={() => { setAiSource(null); if (input.current) input.current.value = '' }} onAccept={(sourceName, importedRows) => {
+    <AiAccessDialog ai={ai} open={aiOpen} onClose={() => setAiOpen(false)} disabled={phase === 'reading' || phase === 'matching' || restoring} />
+    <AiImport ai={ai} onOpenAccess={() => setAiOpen(true)} source={aiSource} disabled={phase === 'reading' || phase === 'matching' || restoring} onClear={() => { setAiSource(null); if (input.current) input.current.value = '' }} onAccept={(sourceName, importedRows) => {
       setFilename(sourceName); setSheets([]); setSelected([]); setSessionId(null); setAiSource(null); setLimitedAccepted(false); setDuplicatesAccepted(false); setShowUsage(false); setUsageReport(null); setExcludedSelection([]); setHideChecked(false)
       void process(false, importedRows)
     }} />

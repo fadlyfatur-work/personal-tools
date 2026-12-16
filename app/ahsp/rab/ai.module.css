@@ -2,7 +2,7 @@
 .heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
 .heading>div,.heading strong { min-width:0; overflow-wrap:anywhere; }
 .heading p { margin-top:6px; color:var(--muted); font-size:13px; }
-.root button,.settings button { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+.root button,.settings button,.accessDialog button { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
 .root .primary,.settings .primary { background:var(--action); color:var(--actionInk); border-color:var(--action); }
 .root .primary:hover:not(:disabled),.settings .primary:hover:not(:disabled) { background:var(--action); color:var(--actionInk); filter:brightness(.94); }
 .help { color:var(--muted); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
@@ -24,7 +24,9 @@
 .dialogHeader { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:20px 24px; border-bottom:1px solid var(--line); }
 .dialogHeader>div { min-width:0; }
 .dialogHeader p { margin:6px 0 0; font-size:12px; color:var(--muted); }
-.settings .dialogHeader>button { width:44px; height:44px; min-width:44px; padding:0; }
+.accessDialog { width:min(760px,calc(100vw - 24px)); max-height:94dvh; padding:0; margin:auto; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:12px; overflow:auto; }
+.accessDialog::backdrop { background:#0c203cb3; }
+.accessDialog .dialogHeader>button,.settings .dialogHeader>button { width:44px; height:44px; min-width:44px; padding:0; }
 .dialogBody { padding:20px 24px; overflow-y:auto; min-height:0; overscroll-behavior:contain; }
 .dialogFooter { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:12px; padding:16px 24px; border-top:1px solid var(--line); }
 .dialogFooter>span { margin-right:auto; display:flex; align-items:center; gap:8px; font-size:12px; }
@@ -34,8 +36,8 @@
 .json { max-height:360px; max-width:100%; min-width:0; overflow:auto; padding:16px; margin:12px 0; border:1px solid var(--line); border-radius:4px; background:var(--canvas); color:var(--ink); font-family:var(--font-geist-mono),monospace; font-size:12px; line-height:1.65; white-space:pre; }
 .json[data-wrap=true] { white-space:pre-wrap; overflow-wrap:anywhere; }
 .activity { margin-top:20px; padding-top:12px; border-top:1px solid var(--line); min-width:0; }
-.activity>summary { cursor:pointer; padding:8px 0; min-height:44px; font-weight:600; }
-.activity>summary>span { font-weight:400; font-size:12px; color:var(--muted); margin-left:8px; }
+.activity>h3 { font-size:15px; margin:0; }
+.activity>h3>span { font-weight:400; font-size:12px; color:var(--muted); margin-left:8px; }
 .empty { padding:20px 0; color:var(--muted); font-size:13px; }
 .traceList { margin:12px 0 0; padding:0; list-style:none; display:grid; gap:8px; }
 .traceList>li { min-width:0; border:1px solid var(--line); border-radius:6px; padding:12px; }
