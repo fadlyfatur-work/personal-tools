@@ -36,7 +36,7 @@ export function AiSettings(){
           </button>)}</div>
         </>}
       </div>
-      <SidePanel title={prompt?.label??'Prompt'} open={Boolean(prompt)} onClose={()=>setOpen(null)}>
+      <SidePanel wide title={prompt?.label??'Prompt'} open={Boolean(prompt)} onClose={()=>setOpen(null)}>
         {prompt&&<PromptEditor key={`${prompt.feature}:${prompt.updated_at}`} prompt={prompt} onSaved={update}/>}
       </SidePanel>
     </div>

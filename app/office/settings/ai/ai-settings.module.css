@@ -10,5 +10,5 @@
 .badge{padding:1px 8px;border-radius:10px;background:var(--suite-inset);color:var(--suite-muted);font-size:11px;font-weight:600}
 .badge[data-custom]{background:var(--suite-selected);color:var(--suite-selected-ink)}
 .promptForm{display:grid;gap:10px}
-.prompt{min-height:min(55dvh,460px);font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.5}
+textarea.prompt{min-height:max(360px,calc(100dvh - 190px));font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.5}
 @media(max-width:640px){.form{grid-template-columns:1fr}}

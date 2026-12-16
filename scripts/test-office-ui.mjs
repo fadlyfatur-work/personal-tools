@@ -35,3 +35,8 @@ const pw=r(ui.PasswordInput,{what:'PIN',id:'pin-x',value:'',onChange(){}})
 assert.match(pw,/<input[^>]*id="pin-x"[^>]*type="password"|<input[^>]*type="password"[^>]*id="pin-x"/)
 assert.match(pw,/<button[^>]*type="button"[^>]*aria-controls="pin-x"[^>]*aria-pressed="false"[^>]*aria-label="Tampilkan PIN"/)
 assert.match(r(ui.PasswordInput,{value:'',onChange(){}}),/aria-label="Tampilkan kata sandi"/)
+// a wide side panel for long text such as AI prompts
+assert.match(r(ui.SidePanel,{title:'Prompt',open:true,wide:true,onClose(){}},'x'),/<aside[^>]*class="panel panelWide"/)
+{ const css=(await import('node:fs')).readFileSync('app/office/ui/ui.module.css','utf8');assert.match(css,/\.panelWide\{width:min\(640px,100%\)\}/)
+  const ai=(await import('node:fs')).readFileSync('app/office/settings/ai/ai-settings.module.css','utf8');assert.match(ai,/textarea\.prompt\{min-height:max\(360px,calc\(100dvh - \d+px\)\)/)
+  assert.match((await import('node:fs')).readFileSync('app/office/settings/ai/ai-settings.tsx','utf8'),/<SidePanel [^>]*wide/) }

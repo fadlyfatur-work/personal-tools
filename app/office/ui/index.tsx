@@ -36,7 +36,7 @@ function useReturnFocus(open:boolean){
   },[open])
 }
 
-export function SidePanel({title,open,onClose,children}:{title:ReactNode;open:boolean;onClose():void;children:ReactNode}){
+export function SidePanel({title,open,onClose,wide=false,children}:{title:ReactNode;open:boolean;onClose():void;wide?:boolean;children:ReactNode}){
   const id=useId()
   const ref=useRef<HTMLElement>(null)
   useReturnFocus(open)
@@ -48,7 +48,7 @@ export function SidePanel({title,open,onClose,children}:{title:ReactNode;open:bo
     return()=>document.removeEventListener('keydown',onKey)
   },[open,onClose])
   if(!open)return null
-  return <aside ref={ref} className={s.panel} role="dialog" aria-modal="false" aria-labelledby={id} tabIndex={-1}>
+  return <aside ref={ref} className={wide?`${s.panel} ${s.panelWide}`:s.panel} role="dialog" aria-modal="false" aria-labelledby={id} tabIndex={-1}>
     <header className={s.panelHead}><h2 id={id}>{title}</h2><button type="button" className={s.ghost} onClick={onClose} aria-label="Tutup panel">×</button></header>
     <div className={s.panelBody}>{children}</div>
   </aside>
