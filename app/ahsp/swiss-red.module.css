@@ -145,7 +145,7 @@
 .workspace[data-stage=config],.workspace[data-stage=matching] { display:none; }
 .page.page .workspace>section[data-rab-panel] { margin-top:0; min-width:0; }
 .page.page .workspace[data-stage=results]>section[data-rab-panel] { padding:16px 20px; }
-.workspace[data-stage=empty],.workspace[data-stage=reading] { grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr); align-items:stretch; }
+.workspace[data-stage=empty],.workspace[data-stage=reading] { grid-template-columns:minmax(0,1fr); align-items:start; }
 .workspace[data-stage=empty]>section[aria-label="Perhitungan tersimpan"],.workspace[data-stage=reading]>section[aria-label="Perhitungan tersimpan"] { order:2; }
 .workspace>section[aria-labelledby=upload-title] p { max-width:66ch; font-size:13px; }
 .page.page input[type=file] { margin-top:4px; min-height:72px; border:1px solid var(--frame); padding:14px; background:var(--tint); }
