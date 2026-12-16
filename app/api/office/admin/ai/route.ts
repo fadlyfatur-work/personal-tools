@@ -8,7 +8,7 @@ export const maxDuration = 60
 
 const features = Object.keys(AI_FEATURES) as [keyof typeof AI_FEATURES, ...(keyof typeof AI_FEATURES)[]]
 const schema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('settings'), provider: z.enum(['openai', 'gemini', 'anthropic']), endpoint: z.string().trim().url().max(500), model: z.string().trim().min(1).max(200), api_key: z.string().trim().max(1000).optional() }),
+  z.object({ type: z.literal('settings'), provider: z.enum(['openai', 'gemini', 'anthropic', 'custom']), name: z.string().trim().max(100).optional(), endpoint: z.string().trim().url().max(500), model: z.string().trim().min(1).max(200), api_key: z.string().trim().max(1000).optional() }),
   z.object({ type: z.literal('prompt'), feature: z.enum(features), prompt: z.string().trim().min(1).max(8000).nullable() }),
 ])
 

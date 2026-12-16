@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { ToolsError } from '@/lib/tools/server'
-import { AI_FEATURES, buildRequest, composePrompt, extractText, openKey, promptFor, sealKey, keyRequiredFor, validEndpoint, type AiConnection, type AiFeature, type AiProvider } from './ai-core'
+import { AI_FEATURES, buildRequest, composePrompt, extractText, openKey, promptFor, sealKey, aiSettingsError, keyRequiredFor, validEndpoint, type AiConnection, type AiFeature, type AiProvider } from './ai-core'
 
 // OFFICE_AI_SECRET is optional; the key is derived per purpose, so sharing the documents secret is safe.
 function secret() {
@@ -12,7 +12,7 @@ function secret() {
 function dbError(error: { message: string } | null) { if (error) throw new ToolsError(503, 'Pengaturan AI belum dapat dibaca. Pastikan migrasi office_ai sudah dijalankan.', 'AI_STORE_FAILED') }
 
 export async function aiStatus() {
-  const { data, error } = await supabaseAdmin.from('office_ai_settings').select('provider,endpoint,model,updated_at').eq('id', 1).maybeSingle()
+  const { data, error } = await supabaseAdmin.from('office_ai_settings').select('provider,name,endpoint,model,updated_at').eq('id', 1).maybeSingle()
   dbError(error)
   return data as (AiConnection & { updated_at: string }) | null
 }
@@ -27,9 +27,11 @@ export async function aiAdminView() {
   }
 }
 
-export async function saveAiSettings(input: { provider: AiProvider; endpoint: string; model: string; api_key?: string }, userId: string) {
+export async function saveAiSettings(input: { provider: AiProvider; name?: string; endpoint: string; model: string; api_key?: string }, userId: string) {
+  const invalid = aiSettingsError(input)
+  if (invalid) throw new ToolsError(400, invalid, 'VALIDATION_FAILED')
   if (!validEndpoint(input.endpoint)) throw new ToolsError(400, 'Endpoint harus alamat https publik.', 'AI_ENDPOINT_INVALID')
-  const row: Record<string, unknown> = { id: 1, provider: input.provider, endpoint: input.endpoint, model: input.model, updated_by: userId, updated_at: new Date().toISOString() }
+  const row: Record<string, unknown> = { id: 1, provider: input.provider, name: input.provider === 'custom' ? input.name!.trim() : '', endpoint: input.endpoint, model: input.model, updated_by: userId, updated_at: new Date().toISOString() }
   if (input.api_key) row.key_ciphertext = sealKey(input.api_key, secret())
   else {
     const { data: current, error: readError } = await supabaseAdmin.from('office_ai_settings').select('endpoint, key_ciphertext').eq('id', 1).maybeSingle()

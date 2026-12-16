@@ -7,7 +7,7 @@ import {EmptyState,PasswordInput,SidePanel,Skeleton,Spinner,Toolbar,ui} from '@/
 import {AI_PROVIDERS,type AiProvider} from '@/lib/office/ai-core'
 import s from './ai-settings.module.css'
 
-type Settings={provider:AiProvider;endpoint:string;model:string;key_set:boolean;updated_at:string}
+type Settings={provider:AiProvider;name?:string|null;endpoint:string;model:string;key_set:boolean;updated_at:string}
 type Prompt={feature:string;label:string;prompt:string;default_prompt:string;custom:boolean;updated_at:string|null}
 type View={settings:Settings|null;prompts:Prompt[]}
 const put=(body:unknown)=>toolsRequest<View>('/api/office/admin/ai',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -44,7 +44,7 @@ export function AiSettings(){
 }
 
 function Connection({settings,onSaved}:{settings:Settings|null;onSaved(view:View):void}){
-  const [form,setForm]=useState({provider:settings?.provider??'openai' as AiProvider,endpoint:settings?.endpoint??AI_PROVIDERS[0].endpoint,model:settings?.model??'',api_key:''})
+  const [form,setForm]=useState({provider:settings?.provider??'openai' as AiProvider,name:settings?.name??'',endpoint:settings?.endpoint??AI_PROVIDERS[0].endpoint,model:settings?.model??'',api_key:''})
   const [state,setState]=useState<'idle'|'saving'|'testing'>('idle'),[error,setError]=useState(''),[notice,setNotice]=useState('')
   function run(next:'saving'|'testing',work:()=>Promise<string>){setState(next);setError('');setNotice('');work().then(setNotice).catch((e:Error)=>setError(e.message)).finally(()=>setState('idle'))}
   function provider(next:AiProvider){
@@ -55,6 +55,7 @@ function Connection({settings,onSaved}:{settings:Settings|null;onSaved(view:View
   const test=()=>run('testing',async()=>{const result=await toolsRequest<{reply:string}>('/api/office/admin/ai',{method:'POST'});return `Koneksi berhasil. Balasan AI: "${result.reply}"`})
   return <form className={s.form} onSubmit={save}>
     <label className={ui.label}>Format API<select className={ui.input} value={form.provider} onChange={event=>provider(event.target.value as AiProvider)}>{AI_PROVIDERS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+    {form.provider==='custom'&&<label className={ui.label}>Nama API<input className={ui.input} required maxLength={100} value={form.name} onChange={event=>setForm({...form,name:event.target.value})}/><span className={ui.muted}>Dipanggil dengan format kompatibel OpenAI (Bearer key).</span></label>}
     <label className={`${ui.label} ${s.wide}`}>Endpoint<input className={ui.input} type="url" required maxLength={500} value={form.endpoint} onChange={event=>setForm({...form,endpoint:event.target.value})}/><span className={ui.muted}>Alamat https lengkap. Tulis {'{model}'} bila nama model ada di alamat.</span></label>
     <label className={ui.label}>Model<input className={ui.input} required maxLength={200} value={form.model} onChange={event=>setForm({...form,model:event.target.value})}/></label>
     <label className={ui.label}>API key<PasswordInput what="API key" autoComplete="off" maxLength={1000} required={!settings} placeholder={settings?'Tersimpan — kosongkan jika tetap':''} value={form.api_key} onChange={event=>setForm({...form,api_key:event.target.value})}/></label>

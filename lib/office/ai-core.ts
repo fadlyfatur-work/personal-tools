@@ -2,15 +2,22 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
 import { MEETING_TIDY_PROMPT, composePrompt } from './meeting-note'
 
 export { composePrompt }
-export type AiProvider = 'openai' | 'gemini' | 'anthropic'
-export type AiConnection = { provider: AiProvider; endpoint: string; model: string }
+export type AiProvider = 'openai' | 'gemini' | 'anthropic' | 'custom'
+// `name` labels a custom API; built-in formats leave it empty.
+export type AiConnection = { provider: AiProvider; name?: string; endpoint: string; model: string }
 export type AiFeature = keyof typeof AI_FEATURES
 
 export const AI_PROVIDERS: { id: AiProvider; label: string; endpoint: string }[] = [
   { id: 'openai', label: 'Kompatibel OpenAI (chat/completions)', endpoint: 'https://api.openai.com/v1/chat/completions' },
   { id: 'gemini', label: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent' },
   { id: 'anthropic', label: 'Anthropic Messages', endpoint: 'https://api.anthropic.com/v1/messages' },
+  // Custom APIs are called in the OpenAI-compatible shape (Bearer key, chat/completions body).
+  { id: 'custom', label: 'Custom', endpoint: '' },
 ]
+
+export function aiSettingsError(input: { provider: AiProvider; name?: string }) {
+  return input.provider === 'custom' && !input.name?.trim() ? 'Nama API wajib diisi untuk format Custom.' : null
+}
 
 // Every AI-backed menu registers its pre-built prompt here; admins may override the text.
 export const AI_FEATURES = {
