@@ -18,7 +18,7 @@
 .recapLead { margin:0; padding-right:24px; border-right:1px solid var(--line); }
 .recapLead dt { font-size:14px; font-weight:600; }
 .recapLead dd { margin:8px 0 0; font-size:clamp(32px,4vw,46px); font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums; }
-.recapLead dd span { display:block; font-size:18px; color:var(--action); margin-top:8px; }
+.recapLead dd span { display:block; font-size:18px; color:var(--muted); margin-top:8px; }
 .recapLead .recapContext { font-size:12px; font-weight:400; color:var(--muted); line-height:1.5; }
 .recap { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; gap:20px 16px; }
 .recap div { min-width:0; }
@@ -56,12 +56,16 @@ ul.problem { padding-left:32px; }
 .editFields label { min-width:0; }
 .app input[type=file] { max-width:100%; padding:12px; }
 .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:20px; }
+.resultBar { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; justify-content:space-between; margin-top:20px; }
+.resultBar .actions { margin-top:0; }
+.resultTitle { min-width:0; overflow-wrap:anywhere; }
+.resultTitle p { margin:4px 0 0; font-size:15px; font-weight:600; }
 .actions strong { margin-right:auto; overflow-wrap:anywhere; min-width:0; }
 .app button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
 .app .primary { color:var(--actionInk); background:var(--action); }
 .app .primary:hover:not(:disabled) { background:var(--ink); color:var(--surface); }
 .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-top:24px; border-bottom:1px solid var(--line); padding-bottom:12px; }
-.app .tabs button[aria-pressed=true] { background:var(--action); color:var(--actionInk); }
+.app .tabs button[aria-pressed=true] { background:transparent; color:var(--ink); font-weight:600; box-shadow:inset 0 -2px 0 currentColor; }
 .resultGroup { margin-top:20px; }
 .resultGroup h3 { padding:12px 0; }
 .tableScroll { max-width:100%; overflow:auto; border:1px solid var(--line); border-radius:4px; margin-top:12px; background:var(--surface); }

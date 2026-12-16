@@ -138,7 +138,6 @@
 .page.page section[data-rab-summary] { border:1px solid var(--frame); border-radius:var(--panelRadius); padding:24px; margin-top:24px; }
 .page.page [data-rab-summary]>div:first-child { padding-bottom:12px; border-bottom:1px solid var(--line); }
 .page.page [data-rab-summary] dd { letter-spacing:-.02em; }
-.page.page [data-rab-summary] dl:first-child>dd:first-of-type { color:var(--accent); }
 .page.page [data-rab-summary]>dl:last-of-type { padding-top:16px; }
 .workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin-top:24px; }
 .workspace:empty { display:none; }
