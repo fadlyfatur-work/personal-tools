@@ -1,9 +1,9 @@
 'use client'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
-import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RequireAccount, useOffice } from '@/app/office/ui/shell'
-import { Toolbar, ui } from '@/app/office/ui'
+import { SidePanel, Skeleton, Spinner, Tabs, Toolbar, ui } from '@/app/office/ui'
+import { createSaveQueue, type SaveState } from './save-queue'
 
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseBrowser } from '@/lib/supabaseBrowser'
@@ -23,8 +23,7 @@ const PAGE = 30
 const priorityLabels: Record<string, string> = { high: 'Prioritas tinggi', normal: 'Normal', low: 'Prioritas rendah' }
 
 export function TaskBoard() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30000, retry: 1 } } }))
-  return <QueryClientProvider client={client}><BoardPage /></QueryClientProvider>
+  return <BoardPage />
 }
 
 function readFilters(): Filters {
@@ -73,6 +72,7 @@ function BoardPage() {
   const board = useQuery({ queryKey: key, queryFn: () => api<Board>('/api/office/board') })
   const [filters, setFilters] = useState<Filters>(readFilters)
   const [selected, setSelected] = useState<string | null>(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('task'))
+  const closePanel = useCallback(() => setSelected(null), [])
   const [error, setError] = useState('')
   const [online, setOnline] = useState<{ id: string; name: string }[]>([])
   useEffect(() => { writeUrl(filters, selected) }, [filters, selected])
@@ -179,7 +179,7 @@ function BoardPage() {
 
   const cellProps = { writable, editable, nameOf, onOpen: setSelected, onPrefetch: prefetch, onDrop: drop, onMove: (id: string, status: Status) => move.mutate({ id, status }), onCreate: (title: string, status: Status, assignee: string | null | undefined) => create.mutate({ title, status, assignee_id: assignee === undefined ? userId : assignee }) }
 
-  return <RequireAccount feature="Papan tugas"><Toolbar title="Papan tugas"/><div className={ui.page}>
+  return <RequireAccount feature="Papan tugas"><Toolbar title="Papan tugas"/><div className={b.split}><div className={`${ui.page} ${b.area}`}>
     {board.isPending ? <p role="status" className={b.loading}>Memuat papan…</p> : board.isError ? <><Message error={board.error.message} /><button className={s.secondary} onClick={() => void board.refetch()}>Coba lagi</button></> : <>
       <div className={b.toolbar}>
         <label className={b.search}><span className={b.sr}>Cari task</span><input className={s.input} type="search" placeholder="Cari judul atau kategori" value={filters.q} onChange={e => set({ q: e.target.value })} /></label>
@@ -191,7 +191,6 @@ function BoardPage() {
           <button aria-pressed={filters.view === 'person'} onClick={() => set({ view: 'person' })}>Per personil</button>
         </div>
         {writable && <button className={s.button} onClick={() => setSelected('new')}>Buat task lengkap</button>}
-        <Link className={s.secondary} href="/office/tasks?view=list">Daftar & laporan</Link>
       </div>
 
       <div className={b.people} role="group" aria-label="Filter per personil dan beban kerja">
@@ -225,10 +224,8 @@ function BoardPage() {
               </section>
             })}
           </div>}
-
-      {selected && <TaskDrawer key={selected} id={selected} api={api} workspaceId={tools.workspaceId} board={data!} onSelect={setSelected} onClose={() => setSelected(null)} />}
     </>}
-  </div></RequireAccount>
+  </div>{selected && data && <TaskDrawer key={selected} id={selected} api={api} workspaceId={tools.workspaceId} board={data} onSelect={setSelected} onClose={closePanel} />}</div></RequireAccount>
 }
 
 type CellProps = {
@@ -296,68 +293,91 @@ function CardItem({ card, compact, editable, assigneeName, onOpen, onPrefetch, o
 
 type Tab = 'detail' | 'activities' | 'followups' | 'attachments' | 'history'
 function TaskDrawer({ id, api, workspaceId, board, onSelect, onClose }: { id: string; api: Api; workspaceId: string; board: Board; onSelect: (id: string) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const qc = useQueryClient()
   const isNew = id === 'new'
   const taskKey = ['task', workspaceId, id]
-  const detail = useQuery({ queryKey: taskKey, queryFn: () => api<Detail>(`/api/office/tasks/${id}?history=skip`), enabled: !isNew })
+  const detail = useQuery({ queryKey: taskKey, queryFn: () => api<Detail>(`/api/office/tasks/${id}?history=skip`), enabled: !isNew, retry: false })
   const [tab, setTab] = useState<Tab>('detail')
-  useEffect(() => { const dialog = ref.current; if (dialog && !dialog.open) dialog.showModal() }, [])
+  const [closeError, setCloseError] = useState('')
+  const flush = useRef<() => Promise<void>>(async () => {})
+  // An unknown or inaccessible ?task= id closes the panel instead of showing an error.
+  useEffect(() => { if (detail.isError && (detail.error as RequestError).code !== 'OFFICE_CONFLICT') onClose() }, [detail.isError, detail.error, onClose])
   const refresh = async () => {
     await qc.refetchQueries({ queryKey: taskKey })
     void qc.invalidateQueries({ queryKey: ['board', workspaceId] })
   }
+  async function close() {
+    setCloseError('')
+    try { await flush.current(); onClose() }
+    catch (e) { setCloseError(`${(e as Error).message} Perubahan belum tersimpan; panel tetap terbuka.`) }
+  }
   const record = detail.data?.record
   const editable = isNew ? board.context.role !== 'viewer' : detail.data?.can_edit ?? false
-  const tabs: [Tab, string][] = [['detail', 'Detail'], ['activities', `Aktivitas${detail.data ? ` (${detail.data.activities.length})` : ''}`], ['followups', `Tindak lanjut${detail.data ? ` (${detail.data.followups.length})` : ''}`], ['attachments', `Lampiran${detail.data ? ` (${detail.data.attachments.length})` : ''}`], ['history', 'Riwayat']]
-  return <dialog ref={ref} className={b.drawer} aria-labelledby="task-drawer-title" onClose={onClose} onClick={e => { if (e.target === e.currentTarget) ref.current?.close() }}>
-    <div className={b.drawerInner}>
-      <header className={b.drawerHeader}>
-        <h2 id="task-drawer-title">{isNew ? 'Task baru' : record?.title ?? 'Memuat task…'}</h2>
-        <button className={s.secondary} onClick={() => ref.current?.close()}>Tutup</button>
-      </header>
-      {record && <p className={b.meta}>{statusLabels[record.status]} · Revisi {record.revision} · Diperbarui {displayTime(record.updated_at)}{!editable && ' · Anda hanya dapat membaca task ini'}</p>}
-      {!isNew && <div className={b.tabs} role="tablist" aria-label="Bagian task">
-        {tabs.map(([value, label]) => <button key={value} role="tab" id={`tab-${value}`} aria-selected={tab === value} aria-controls={`panel-${value}`} onClick={() => setTab(value)}>{label}</button>)}
-      </div>}
-      {detail.isError && <Message error={detail.error.message} />}
-      {!isNew && !detail.data && !detail.isError && <p role="status">Memuat detail…</p>}
-      <div role={isNew ? undefined : 'tabpanel'} id={`panel-${tab}`} aria-labelledby={isNew ? undefined : `tab-${tab}`}>
-        {(isNew || (detail.data && tab === 'detail')) && <DetailForm key={`${id}:${record?.revision ?? 0}`} api={api} board={board} detail={isNew ? null : detail.data!} editable={editable} onSaved={async saved => {
-          qc.setQueryData(['task', workspaceId, saved.record.id], saved)
-          void qc.invalidateQueries({ queryKey: ['board', workspaceId] })
-          if (isNew) onSelect(saved.record.id)
-        }} onReload={refresh} />}
-        {detail.data && record && tab === 'activities' && <Activities api={api} workspaceId={workspaceId} task={record} rows={detail.data.activities} editable={editable} refresh={refresh} />}
-        {detail.data && record && tab === 'followups' && <Followups api={api} task={record} rows={detail.data.followups} editable={editable} refresh={refresh} />}
-        {detail.data && tab === 'attachments' && <Attachments api={api} workspaceId={workspaceId} kind="tasks" id={id} rows={detail.data.attachments} editable={editable} refresh={refresh} />}
-        {detail.data && tab === 'history' && <History api={api} workspaceId={workspaceId} id={id} />}
-      </div>
-    </div>
-  </dialog>
+  const tabs = [
+    { id: 'detail', label: 'Detail' },
+    { id: 'activities', label: `Aktivitas${detail.data ? ` (${detail.data.activities.length})` : ''}` },
+    { id: 'followups', label: `Tindak lanjut${detail.data ? ` (${detail.data.followups.length})` : ''}` },
+    { id: 'attachments', label: `Lampiran${detail.data ? ` (${detail.data.attachments.length})` : ''}` },
+    { id: 'history', label: 'Riwayat' },
+  ]
+  return <SidePanel title={isNew ? 'Task baru' : record?.title ?? 'Memuat task…'} open onClose={() => void close()}>
+    {record && <p className={ui.muted}>{statusLabels[record.status]} · Diperbarui {displayTime(record.updated_at)}{!editable && ' · Hanya dapat dibaca'}</p>}
+    {closeError && <p className={ui.error} role="alert">{closeError}</p>}
+    {!isNew && <Tabs tabs={tabs} value={tab} onChange={next => setTab(next as Tab)} />}
+    {!isNew && !detail.data && <Skeleton rows={5} />}
+    {(isNew || (detail.data && tab === 'detail')) && <DetailForm key={id} api={api} board={board} detail={isNew ? null : detail.data!} editable={editable} flushRef={flush} onSaved={async saved => {
+      qc.setQueryData(['task', workspaceId, saved.record.id], saved)
+      void qc.invalidateQueries({ queryKey: ['board', workspaceId] })
+      if (isNew) onSelect(saved.record.id)
+    }} onReload={refresh} />}
+    {detail.data && record && tab === 'activities' && <Activities api={api} workspaceId={workspaceId} task={record} rows={detail.data.activities} editable={editable} refresh={refresh} />}
+    {detail.data && record && tab === 'followups' && <Followups api={api} task={record} rows={detail.data.followups} editable={editable} refresh={refresh} />}
+    {detail.data && tab === 'attachments' && <Attachments api={api} workspaceId={workspaceId} kind="tasks" id={id} rows={detail.data.attachments} editable={editable} refresh={refresh} />}
+    {detail.data && tab === 'history' && <History api={api} workspaceId={workspaceId} id={id} />}
+  </SidePanel>
 }
 
-function DetailForm({ api, board, detail, editable, onSaved, onReload }: { api: Api; board: Board; detail: Detail | null; editable: boolean; onSaved: (saved: Detail) => Promise<void>; onReload: () => Promise<void> }) {
+const savedLabel = (at: Date) => `Tersimpan otomatis · ${at.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
+
+function DetailForm({ api, board, detail, editable, flushRef, onSaved, onReload }: { api: Api; board: Board; detail: Detail | null; editable: boolean; flushRef: { current: () => Promise<void> }; onSaved: (saved: Detail) => Promise<void>; onReload: () => Promise<void> }) {
   const [draft, setDraft] = useState<Draft>(() => detail ? { ...detail.record.data } : { ...initial('tasks', board.context.userId), visibility: 'workspace' })
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [conflict, setConflict] = useState(false)
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [saveState, setSaveState] = useState<SaveState>('idle'), [savedAt, setSavedAt] = useState<Date | null>(null)
   const record = detail?.record
+  const [committedStatus, setCommittedStatus] = useState(record?.status)
+  // Text and simple fields autosave as one patch on blur or close; status stays an explicit action.
+  const [queue] = useState(() => record ? createSaveQueue(async (patch, revision) => {
+    const saved = await api<{ revision: number }>(`/api/office/tasks/${record.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'save', revision, data: { ...(patch.data as Draft), status: record.status } }) })
+    return { revision: saved.revision }
+  }, record.revision) : null)
+  useEffect(() => queue?.onState(state => { setSaveState(state); if (state === 'saved') { setSavedAt(new Date()); void onReload() } }), [queue, onReload])
+  const statusChanged = Boolean(record) && draft.status !== committedStatus
+  useEffect(() => { flushRef.current = async () => { if (queue && !statusChanged && queue.pending()) await queue.flush() } }, [flushRef, queue, statusChanged])
+  function change(next: Draft) { setDraft(next); if (next.status === committedStatus) queue?.set('data', next) }
+  function autosave() { if (queue && !statusChanged && queue.pending()) void queue.flush().catch(e => setError((e as Error).message)) }
   async function run(body: object) {
-    setBusy(true); setError(''); setNotice('')
+    setBusy(true); setError('')
     try {
       const saved = await api<{ id: string }>(`/api/office/tasks${record ? `/${record.id}` : ''}`, { method: record ? 'PATCH' : 'POST', body: JSON.stringify(body) })
-      await onSaved(await api<Detail>(`/api/office/tasks/${saved.id}?history=skip`))
-      setNotice('Perubahan tersimpan.')
-    } catch (e) { setConflict((e as RequestError).code === 'OFFICE_CONFLICT'); setError((e as Error).message) } finally { setBusy(false) }
+      const next = await api<Detail>(`/api/office/tasks/${saved.id}?history=skip`)
+      queue?.reset(next.record.revision); setCommittedStatus(next.record.status); setDraft({ ...next.record.data })
+      await onSaved(next)
+    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   const checklist = (draft.checklist ?? []) as { done: boolean }[]
-  return <form onSubmit={e => { e.preventDefault(); void run({ action: 'save', revision: record?.revision, data: draft }) }}>
-    <Message error={error} notice={notice} />
-    {conflict && <button type="button" className={s.secondary} onClick={() => { setConflict(false); void onReload() }}>Muat versi terbaru (isian Anda akan hilang)</button>}
-    {editable && record && ['done', 'cancelled'].includes(record.status) && <button type="button" className={s.secondary} disabled={busy} onClick={() => void run({ action: 'reopen', revision: record.revision, data: {} })}>Buka kembali task</button>}
+  return <form className={b.panelForm} onBlur={autosave} onSubmit={e => { e.preventDefault(); void run({ action: 'save', revision: queue?.revision() ?? record?.revision, data: draft }) }}>
+    {record && editable && <p className={ui.muted} role="status" aria-live="polite">{saveState === 'saving' ? <><Spinner label="Menyimpan" /> Menyimpan…</> : saveState === 'saved' && savedAt ? savedLabel(savedAt) : saveState === 'error' ? 'Belum tersimpan.' : ' '}</p>}
+    <Message error={error} />
+    {saveState === 'conflict' && record && <div className={b.conflict}>
+      <p className={ui.error} role="alert">Task ini baru diubah orang lain. Isian Anda belum tersimpan.</p>
+      <button type="button" className={ui.secondary} onClick={() => void api<Detail>(`/api/office/tasks/${record.id}?history=skip`).then(latest => { queue?.reset(latest.record.revision); setDraft({ ...latest.record.data }); setSaveState('idle'); void onSaved(latest) }).catch(e => setError((e as Error).message))}>Pakai versi terbaru</button>
+      <button type="button" className={ui.button} onClick={() => void api<Detail>(`/api/office/tasks/${record.id}?history=skip`).then(latest => { queue?.reset(latest.record.revision); queue?.set('data', draft); return queue?.flush() }).catch(e => setError((e as Error).message))}>Simpan isian saya</button>
+    </div>}
+    {editable && record && ['done', 'cancelled'].includes(record.status) && <button type="button" className={ui.secondary} disabled={busy} onClick={() => void run({ action: 'reopen', revision: queue?.revision() ?? record.revision, data: {} })}>Buka kembali task</button>}
     <fieldset className={b.fieldset} disabled={busy || !editable}>
-      <Editor kind="tasks" data={draft} setData={setDraft} members={board.members} />
+      <Editor kind="tasks" data={draft} setData={change} members={board.members} />
       {draft.status === 'done' && checklist.some(item => !item.done) && <label className={b.toggle}><input type="checkbox" checked={draft.confirm_incomplete === true} onChange={e => setDraft({ ...draft, confirm_incomplete: e.target.checked })} />Saya menyelesaikan task meski masih ada checklist terbuka. Keputusan ini dicatat.</label>}
-      {editable && <button className={s.button} type="submit">{busy ? 'Menyimpan…' : record ? 'Simpan perubahan' : 'Simpan task'}</button>}
+      {editable && !record && <button className={ui.button} type="submit">{busy ? 'Menyimpan…' : 'Simpan task'}</button>}
+      {editable && statusChanged && <button className={ui.button} type="submit">{busy ? 'Menyimpan…' : `Simpan status: ${statusLabels[String(draft.status)] ?? draft.status}`}</button>}
     </fieldset>
   </form>
 }
