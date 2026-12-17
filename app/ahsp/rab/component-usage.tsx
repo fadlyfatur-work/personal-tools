@@ -62,7 +62,7 @@ export default function ComponentUsage({ rows, onLoaded, onBack, onDownload, exp
   const open = (key: string) => { setDetailPage(1); setSelected(key) }
 
   return <section className={styles.panel} data-rab-panel aria-labelledby="rab-usage-title">
-    <div className={styles.header}><div><h2 id="rab-usage-title">Rekap penggunaan komponen</h2><p>Penggunaan dihitung dari pekerjaan RAB yang sudah ditetapkan cocok.</p></div><button type="button" onClick={onBack}>Kembali ke rekonsiliasi</button></div>
+    <div className={styles.header}><div><h2 id="rab-usage-title">Rekap penggunaan komponen</h2><p>Penggunaan dihitung dari pekerjaan RAB yang sudah ditetapkan cocok.</p></div><button type="button" onClick={onBack}>Kembali ke hasil</button></div>
     <p className={styles.help}>Total dipakai = jumlah baris RAB. Item pekerjaan/AHSP = jumlah analisis unik, termasuk versi regulasinya. Komponen yang berulang pada satu analisis dihitung sekali per baris RAB.</p>
     <p className={base.loadingIndicator} role="status" aria-atomic="true">{loading ? <><span className={base.spinner} aria-hidden="true" />Memuat rincian AHSP… {loaded} / {ids.length} analisis</> : report ? `Rincian komponen tersedia untuk ${number.format(report.covered)} dari ${number.format(report.matched)} pekerjaan yang cocok (${number.format(report.uniqueJobs)} AHSP unik).` : ''}</p>
     {error && <div className={styles.warning} role="alert"><p>{error}</p><button type="button" onClick={() => setRetry(n => n + 1)}>Muat ulang rincian</button></div>}

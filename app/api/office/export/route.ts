@@ -1,6 +1,7 @@
 import { getToolsContext, toolsRoute } from '@/lib/tools/server'
 import { officeRpc, parseId, officeReport, officeMembers } from '@/lib/office/server'
 import { officeDocx } from '@/lib/office/docx'
+import { htmlToPlain } from '@/lib/office/meeting-note'
 import type { OfficeRecord } from '@/lib/office/domain'
 export const dynamic = 'force-dynamic'
 export function GET(request: Request) { return toolsRoute(request, async () => {
@@ -12,7 +13,7 @@ export function GET(request: Request) { return toolsRoute(request, async () => {
     const row = result.record; const d = row.data
     const people=await officeMembers(c)
     title = row.title
-    lines = [`Status: ${row.status==='final'?'Final':'Draft'}; revisi ${row.revision}`, `Waktu: ${new Intl.DateTimeFormat('id-ID',{dateStyle:'full',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(String(d.held_at)))} (Asia/Jakarta)`, `Lokasi/media: ${d.location}`, `Pimpinan: ${d.chair}`, `Notulis: ${d.note_taker}`, `Peserta: ${d.participants}`, `Agenda\n${d.agenda}`, `Pembahasan\n${d.discussion}`, `Keputusan\n${d.decisions}`, `Ringkasan\n${d.summary}`, 'Action item', ...(d.action_items as { title: string; assignee_id: string | null; due_date: string | null }[]).map(item => `${item.title} | PIC: ${item.assignee_id?(people.find(person=>person.id===item.assignee_id)?.name??'Anggota tidak aktif'):'Belum ditetapkan'} | Tenggat: ${item.due_date ?? '-'}`)]
+    lines = [`Status: ${row.status==='final'?'Final':'Draft'}; revisi ${row.revision}`, `Waktu: ${new Intl.DateTimeFormat('id-ID',{dateStyle:'full',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(String(d.held_at)))} (Asia/Jakarta)`, `Lokasi/media: ${d.location}`, `Pimpinan: ${d.chair}`, `Notulis: ${d.note_taker}`, `Peserta: ${d.participants}`, `Agenda\n${d.agenda}`, `Pembahasan\n${htmlToPlain(String(d.discussion ?? ''))}`, `Keputusan\n${d.decisions}`, `Ringkasan\n${d.summary}`, 'Action item', ...(d.action_items as { title: string; assignee_id: string | null; due_date: string | null }[]).map(item => `${item.title} | PIC: ${item.assignee_id?(people.find(person=>person.id===item.assignee_id)?.name??'Anggota tidak aktif'):'Belum ditetapkan'} | Tenggat: ${item.due_date ?? '-'}`)]
   } else {
     const result = await officeReport(request)
     title = `Laporan aktivitas ${result.from}–${result.to}`

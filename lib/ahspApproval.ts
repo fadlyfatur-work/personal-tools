@@ -19,6 +19,8 @@ export const submissionSchema = z.object({
   components: z.array(componentSchema).min(1).max(250),
 }).strict()
 
+export const adminSaveSchema = submissionSchema.extend({ pin: z.string().regex(/^\d{6,12}$/) })
+
 export const reviewSchema = z.object({
   action: z.enum(['approve', 'reject']),
   note: z.string().trim().max(1000).default(''),

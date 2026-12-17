@@ -4,12 +4,12 @@ import { useId, useRef, useSyncExternalStore } from 'react'
 import { Check, Moon, Palette, Sun } from '@phosphor-icons/react'
 import styles from './swiss-red.module.css'
 
-type Palette = 'swiss-red' | 'pastel-dreams' | 'indigo-frost'
+type Palette = 'swiss-red' | 'pastel-dreams' | 'indigo-frost' | 'kertas'
 type Mode = 'system' | 'light' | 'dark'
 type Appearance = { palette: Palette; mode: Mode }
 const storageKey = 'ahsp-appearance'
 const defaults: Appearance = { palette: 'swiss-red', mode: 'system' }
-const palettes = { 'swiss-red': 'Swiss Red', 'pastel-dreams': 'Pastel Dreams', 'indigo-frost': 'Indigo Frost' }
+const palettes = { 'swiss-red': 'Swiss Red', 'pastel-dreams': 'Pastel Dreams', 'indigo-frost': 'Indigo Frost', kertas: 'Kertas' }
 const serverSnapshot = JSON.stringify(defaults)
 let snapshot = serverSnapshot
 let initialized = false
@@ -18,7 +18,7 @@ function read(value: string | null): Appearance {
   try {
     const saved = JSON.parse(value || '{}')
     return {
-      palette: ['swiss-red', 'pastel-dreams', 'indigo-frost'].includes(saved?.palette) ? saved.palette : defaults.palette,
+      palette: ['swiss-red', 'pastel-dreams', 'indigo-frost', 'kertas'].includes(saved?.palette) ? saved.palette : defaults.palette,
       mode: ['system', 'light', 'dark'].includes(saved?.mode) ? saved.mode : defaults.mode,
     }
   } catch { return defaults }

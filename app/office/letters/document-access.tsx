@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { toolsRequest } from '@/lib/tools/client'
-import { Skeleton, Toolbar } from '@/app/office/ui'
+import { PasswordInput, Skeleton, Toolbar } from '@/app/office/ui'
 import styles from './documents.module.css'
 export type DocumentGrant = { tag: { id: string; name: string; kind: string } | null; admin: boolean; userId?: string | null; expiresAt?: number }
 const grantScope = (access: DocumentGrant) => `${access.userId || 'pin'}:${access.admin ? 'admin' : 'public'}:${access.tag?.id || ''}`
@@ -9,13 +9,12 @@ export function DocumentAccess({ children }: { children: (access: DocumentGrant,
   const [access, setAccess] = useState<DocumentGrant | null>(null)
   const [checking, setChecking] = useState(true)
   const [pin, setPin] = useState('')
-  const [showPin, setShowPin] = useState(false)
   const [, setChangingPin] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const scope = useRef('')
   const accessOperation = useRef({ epoch: 0, pending: false })
-  const reset = useCallback(() => { setAccess(null); setPin(''); setShowPin(false); setChangingPin(false); setError('Akses dokumen berakhir. Masukkan PIN kembali.') }, [])
+  const reset = useCallback(() => { setAccess(null); setPin(''); setChangingPin(false); setError('Akses dokumen berakhir. Masukkan PIN kembali.') }, [])
   useEffect(() => {
     const controller = new AbortController()
     const load = () => {
@@ -25,11 +24,11 @@ export function DocumentAccess({ children }: { children: (access: DocumentGrant,
         .then(data => {
           if (controller.signal.aborted || epoch !== accessOperation.current.epoch) return
           const nextScope = grantScope(data)
-          if (scope.current !== nextScope) { setPin(''); setShowPin(false); setChangingPin(false); setError('') }
+          if (scope.current !== nextScope) { setPin(''); setChangingPin(false); setError('') }
           scope.current = nextScope
           setAccess(data)
         })
-        .catch(err => { if (!controller.signal.aborted && epoch === accessOperation.current.epoch) { scope.current = ''; setAccess(null); setPin(''); setShowPin(false); setChangingPin(false); setError(err.message) } })
+        .catch(err => { if (!controller.signal.aborted && epoch === accessOperation.current.epoch) { scope.current = ''; setAccess(null); setPin(''); setChangingPin(false); setError(err.message) } })
         .finally(() => { if (!controller.signal.aborted && epoch === accessOperation.current.epoch) setChecking(false) })
     }
     load()
@@ -43,25 +42,24 @@ export function DocumentAccess({ children }: { children: (access: DocumentGrant,
     try {
       const data = await toolsRequest<DocumentGrant>('/api/documents/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) })
       scope.current = grantScope(data)
-      setAccess(data); setPin(''); setShowPin(false); setChangingPin(false)
+      setAccess(data); setPin(''); setChangingPin(false)
     } catch (err) { setError(err instanceof Error ? err.message : 'Akses belum dapat dibuka.') }
     finally { accessOperation.current.pending = false; setBusy(false) }
   }
   const lock = useCallback(async () => {
     accessOperation.current.pending = true; accessOperation.current.epoch += 1
-    scope.current = ''; setAccess(null); setPin(''); setShowPin(false); setChangingPin(false); setBusy(true); setError('')
+    scope.current = ''; setAccess(null); setPin(''); setChangingPin(false); setBusy(true); setError('')
     try { await toolsRequest('/api/documents/access', { method: 'DELETE' }) }
     catch (err) { setError(`Kunci akses belum tersimpan. ${err instanceof Error ? err.message : 'Coba lagi sebelum menutup halaman.'}`) }
     finally { accessOperation.current.pending = false; setBusy(false) }
   }, [])
-  function cancelChange() { setChangingPin(false); setPin(''); setShowPin(false); setError('') }
+  function cancelChange() { setChangingPin(false); setPin(''); setError('') }
   function pinForm(changing: boolean) {
     return <><Toolbar title="Generator surat" /><div className={`${styles.page} ${styles.embedded}`}><section className={`${styles.panel} ${styles.accessPanel}`}>
       <h2>{changing ? 'Ganti koleksi dokumen' : 'Buka generator surat'}</h2><p className={styles.help}>{changing ? 'Masukkan PIN kelompok lain. Koleksi dan isian saat ini tetap tersedia sampai PIN baru berhasil diperiksa.' : 'Masukkan PIN dari pengelola. Akun tidak diperlukan.'}</p>
       <form onSubmit={event => { event.preventDefault(); void unlock() }}>
         <label className={styles.label} htmlFor="documents-pin">{changing ? 'PIN kelompok baru' : 'PIN generator surat'}</label>
-        <div className={styles.pinControl}><input id="documents-pin" type={showPin ? 'text' : 'password'} inputMode="numeric" pattern="[0-9]{5,12}" minLength={5} maxLength={12} autoComplete="off" required disabled={busy} aria-describedby="documents-pin-hint" className={styles.input} value={pin} onChange={event => setPin(event.target.value)} />
-        <button type="button" className={styles.secondary} aria-controls="documents-pin" aria-pressed={showPin} onClick={() => setShowPin(value => !value)}>{showPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}</button></div>
+        <PasswordInput id="documents-pin" what="PIN" inputMode="numeric" pattern="[0-9]{5,12}" minLength={5} maxLength={12} autoComplete="off" required disabled={busy} aria-describedby="documents-pin-hint" className={styles.input} value={pin} onChange={event => setPin(event.target.value)} />
         <p id="documents-pin-hint" className={styles.pinHint}>Gunakan 5-12 angka.</p>
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={styles.actions}><button className={styles.button} disabled={busy}>{busy ? 'Memeriksa PIN…' : changing ? 'Buka koleksi baru' : 'Buka surat'}</button>{changing ? <button type="button" className={styles.secondary} disabled={busy} onClick={cancelChange}>Batal ganti PIN</button> : null}</div>

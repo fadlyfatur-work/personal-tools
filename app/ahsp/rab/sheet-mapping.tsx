@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CaretDown, Check, X } from '@phosphor-icons/react'
-import { RAB_FIELDS, RAB_MAX_ROWS, detectRabMapping, extractRabRows, rabColumnIndex, rabText, type RabMapping, type RabSheet } from '@/lib/ahspRab'
+import { RAB_FIELDS, RAB_MAX_ROWS, detectRabMapping, extractRabRows, type AhspMatchMode, rabColumnIndex, rabText, type RabMapping, type RabSheet } from '@/lib/ahspRab'
 import base from '../catalog.module.css'
 import styles from './sheet-mapping.module.css'
 
 type Field = keyof typeof RAB_FIELDS
-const order: Field[] = ['code', 'name', 'unit', 'volume', 'price', 'total']
+const fieldOrder: Field[] = ['code', 'name', 'unit', 'volume', 'price', 'total']
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 10 })
 const countPerPage = 5
 
@@ -33,7 +33,8 @@ function headerText(sheet: RabSheet, column: string) {
   return labels.slice(-2).join(' / ') || 'Tanpa header'
 }
 
-export default function SheetMapping({ sheet, onChange }: { sheet: RabSheet; onChange: (mapping: RabMapping) => void }) {
+export default function SheetMapping({ sheet, mode = 'rab', onChange }: { sheet: RabSheet; mode?: AhspMatchMode; onChange: (mapping: RabMapping) => void }) {
+  const order = mode === 'umum' ? fieldOrder.filter(field => ['code', 'name', 'unit'].includes(field)) : fieldOrder
   const [view, setView] = useState<'read' | 'source'>('read')
   const [page, setPage] = useState(1)
   const [showExcluded, setShowExcluded] = useState(false)
@@ -50,7 +51,7 @@ export default function SheetMapping({ sheet, onChange }: { sheet: RabSheet; onC
   const trigger = useRef<HTMLButtonElement | null>(null)
   const cellDialog = useRef<HTMLDialogElement>(null)
   const pickerId = useId()
-  const rows = useMemo(() => extractRabRows(sheet, sheet.mapping), [sheet])
+  const rows = useMemo(() => extractRabRows(sheet, sheet.mapping, mode), [sheet, mode])
   const activeRows = rows.filter(row => !row.excluded)
   const excluded = rows.length - activeRows.length
   const displayed = showExcluded ? rows : activeRows
@@ -119,7 +120,7 @@ export default function SheetMapping({ sheet, onChange }: { sheet: RabSheet; onC
       <div className={styles.views} aria-label={`Tampilan pratinjau ${sheet.name}`}><button type="button" aria-pressed={view === 'read'} onClick={() => setView('read')}>Hasil pembacaan</button><button type="button" aria-pressed={view === 'source'} onClick={() => setView('source')}>Sel Excel asli</button></div>
       <label className={styles.start}>Mulai dari baris<input aria-label={`Baris awal data ${sheet.name}`} type="number" min="1" max={Math.min(Math.max(sheet.lastRow, 1), RAB_MAX_ROWS)} value={startDraft} onChange={e => { setStartDraft(e.target.value); if (e.target.value) startAt(Number(e.target.value)) }} onBlur={() => setStartDraft(String(sheet.mapping.start))} /></label>
     </div>
-    <p className={styles.instruction}>{view === 'read' ? 'Klik header kolom untuk mengganti sumbernya. Perubahan langsung terlihat pada lima pekerjaan di bawah.' : 'Kolom mengikuti urutan Excel. Klik nomor baris untuk menentukan awal data; buka sel untuk membaca teks panjang.'}</p>
+    <p className={styles.instruction}>{view === 'read' ? 'Klik header kolom untuk mengganti sumbernya.' : 'Kolom mengikuti urutan Excel. Klik nomor baris untuk menentukan awal data; buka sel untuk membaca teks panjang.'}</p>
     <div className={styles.feedback} role="status"><span>{message}</span>{previous && <button type="button" onClick={() => { onChange(previous); setStartDraft(String(previous.start)); setPrevious(null); setPage(1); setMessage('Perubahan terakhir diurungkan.') }}>Urungkan</button>}</div>
     {view === 'read' ? <>
       <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={`Hasil pembacaan ${sheet.name}`}><table className={styles.previewTable}>
@@ -139,7 +140,7 @@ export default function SheetMapping({ sheet, onChange }: { sheet: RabSheet; onC
       })}</tr>)}</tbody></table></div>
       <div className={styles.footer}><span>Kolom terpakai, berurutan seperti Excel.</span><div className={styles.paging}><button type="button" aria-label={`Baris sebelumnya ${sheet.name}`} disabled={sourceFirst <= 1} onClick={() => setSourceStart(Math.max(1, sourceFirst - 5))}>Sebelumnya</button><label>Ke baris<input type="number" min="1" max={Math.max(1, last)} aria-label={`Tampilkan baris sumber ${sheet.name}`} value={sourceFirst} onChange={e => setSourceStart(Number(e.target.value))} /></label><span>/ {last}</span><button type="button" aria-label={`Baris berikutnya ${sheet.name}`} disabled={sourceFirst + 4 >= last} onClick={() => setSourceStart(sourceFirst + 5)}>Berikutnya</button></div></div>
     </>}
-    {activeRows.some(row => !row.reviewed) && <p className={styles.readingNote}>Ada sel gabungan atau angka yang perlu diperiksa. Hasil pemisahan tetap harus dikonfirmasi pada tahap rekonsiliasi.</p>}
+    {activeRows.some(row => !row.reviewed) && <p className={styles.readingNote}>Ada sel gabungan atau angka yang perlu dicek saat peninjauan.</p>}
     <div ref={picker} id={pickerId} popover="auto" className={styles.picker} style={position} role="dialog" aria-label={active ? `Pilih kolom ${RAB_FIELDS[active]}` : 'Pilih kolom sumber'} onToggle={e => { if (!e.currentTarget.matches(':popover-open')) setActive(null) }} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); closePicker() } }}>
       <div className={styles.pickerHeading}><div><strong>{active ? RAB_FIELDS[active] : 'Kolom sumber'}</strong><small>Pilih berdasarkan header dan contoh isi.</small></div><button type="button" aria-label="Tutup pilihan kolom" onClick={() => closePicker()}><X size={18} aria-hidden="true" /></button></div>
       <label className={styles.searchLabel}>Cari kolom<input ref={search} type="search" aria-label="Cari kolom sumber" value={query} onChange={e => setQuery(e.target.value)} placeholder="Huruf, header, atau contoh isi" /></label>

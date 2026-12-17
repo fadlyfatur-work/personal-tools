@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useMemo,useState,type FormEvent} from 'react'
 import {ArrowLeft,FileText,FolderOpen,GearSix,LinkSimple,LockSimple,Plus} from '@phosphor-icons/react'
 import {toolsRequest,ToolsRequestError} from '@/lib/tools/client'
-import {EmptyState,Modal,SearchBox,SidePanel,Skeleton,Spinner,Toolbar,ui} from '@/app/office/ui'
+import {EmptyState,Modal,PasswordInput,SearchBox,SidePanel,Skeleton,Spinner,Toolbar,ui} from '@/app/office/ui'
 import {AddItemForm} from './add-item'
 import {RoomWizard} from './room-wizard'
 import {formatDate,formatSize,json,matches,message,pickItem,pinInput,type FileItem,type Room} from './files'
@@ -23,7 +23,7 @@ function PinForm({room,onUnlocked}:{room:Room;onUnlocked:()=>void}){
     try{await toolsRequest(`/api/files/rooms/${room.id}/access`,json({pin}));onUnlocked()}catch(err){setError(message(err))}finally{setBusy(false)}
   }
   return <form className={f.pin} onSubmit={submit}>
-    <label className={ui.label}>Masukkan PIN untuk membuka {room.name}<input className={ui.input} {...pinInput} autoComplete="off" required autoFocus value={pin} onChange={event=>setPin(event.target.value)}/></label>
+    <label className={ui.label}>Masukkan PIN untuk membuka {room.name}<PasswordInput what="PIN" {...pinInput} autoComplete="off" required autoFocus value={pin} onChange={event=>setPin(event.target.value)}/></label>
     {error&&<p role="alert" className={ui.error}>{error}</p>}
     <button className={ui.button} disabled={busy}>{busy?<><Spinner label="Memeriksa"/>Memeriksa…</>:'Buka ruang'}</button>
   </form>
@@ -41,7 +41,7 @@ function RoomSettings({room,onChanged,onDeleted}:{room:Room;onChanged(room:Room)
     <form className={f.form} onSubmit={event=>{event.preventDefault();void run(()=>patch({name:form.name,description:form.description,pin:form.pin||undefined}).then(()=>setForm(value=>({...value,pin:''}))),'Ruang disimpan.',form.pin?'Ganti PIN ruang? Semua akses dengan PIN lama berakhir.':undefined)}}>
       <label className={ui.label}>Nama ruang<input className={ui.input} required maxLength={100} value={form.name} onChange={event=>setForm({...form,name:event.target.value})}/></label>
       <label className={ui.label}>Keterangan<input className={ui.input} maxLength={500} value={form.description} onChange={event=>setForm({...form,description:event.target.value})}/></label>
-      <label className={ui.label}>PIN baru (kosongkan jika tetap)<input className={ui.input} {...pinInput} autoComplete="new-password" value={form.pin} onChange={event=>setForm({...form,pin:event.target.value})}/></label>
+      <label className={ui.label}>PIN baru (kosongkan jika tetap)<PasswordInput what="PIN" {...pinInput} autoComplete="new-password" value={form.pin} onChange={event=>setForm({...form,pin:event.target.value})}/></label>
       <div className={f.actions}><button className={ui.button} disabled={busy}>Simpan</button></div>
     </form>
     {error&&<p role="alert" className={ui.error}>{error}</p>}{notice&&<p role="status" className={ui.success}>{notice}</p>}

@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useState,type FormEvent} from 'react'
 import { RequireAccount, useOffice } from '@/app/office/ui/shell'
-import { EmptyState, Modal, SearchBox, Skeleton, Toolbar, ui } from '@/app/office/ui'
+import { EmptyState, Modal, PasswordInput, SearchBox, Skeleton, Toolbar, ui } from '@/app/office/ui'
 import { toolsRequest } from '@/lib/tools/client'
 
 type SuiteUser={user_id:string;name:string;email:string;is_suite_admin:boolean;is_template_admin:boolean;is_active:boolean;revision:number}
@@ -55,7 +55,7 @@ function UserManager({actor}:{actor:string}){
    <form className={ui.form} onSubmit={create}><fieldset disabled={busy} className={ui.form} style={{border:0,margin:0,padding:0}}>
     <label className={ui.label}>Nama<input className={ui.input} autoComplete="off" required maxLength={100} value={name} onChange={event=>setName(event.target.value)}/></label>
     <label className={ui.label}>Email<input className={ui.input} autoComplete="off" type="email" required maxLength={254} value={email} onChange={event=>setEmail(event.target.value)}/></label>
-    <label className={ui.label}>Kata sandi awal<input className={ui.input} type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={event=>setPassword(event.target.value)}/></label>
+    <label className={ui.label}>Kata sandi awal<PasswordInput autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={event=>setPassword(event.target.value)}/></label>
     <p className={ui.muted}>Akun baru memiliki akses pengguna biasa. Atur hak admin lewat Kelola setelah akun dibuat.</p>
     <button className={ui.button}>{busy?'Membuat akun…':'Buat pengguna'}</button>
    </fieldset></form>

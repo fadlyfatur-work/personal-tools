@@ -10,5 +10,12 @@
 .badge{padding:1px 8px;border-radius:10px;background:var(--suite-inset);color:var(--suite-muted);font-size:11px;font-weight:600}
 .badge[data-custom]{background:var(--suite-selected);color:var(--suite-selected-ink)}
 .promptForm{display:grid;gap:10px}
-.prompt{min-height:min(55dvh,460px);font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.5}
+textarea.prompt{min-height:max(320px,calc(100dvh - 420px));font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.5}
 @media(max-width:640px){.form{grid-template-columns:1fr}}
+.choices{display:grid;gap:4px;margin:0;padding:0;border:0;min-width:0}
+.choice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 4px 8px;border:1px solid var(--suite-line);border-radius:6px}
+.choice[data-open]{border-color:var(--suite-accent);background:var(--suite-selected)}
+.radio{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600}
+.radio span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.radio input{accent-color:var(--suite-accent)}
+.choices>button{justify-self:start;margin-top:4px}

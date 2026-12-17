@@ -35,7 +35,26 @@
   --action:#0f2ea9; --actionInk:#fff; --accent:#8fa5ff;
   --secondary:#11172c; --secondaryInk:#fdfcfe; --tint:#1a1f42;
 }
+.page.page[data-palette=kertas] {
+  --canvas:#F2EBDD; --surface:#FAF5EA; --ink:#33291F; --muted:#5E5142;
+  --frame:#DED3BF; --line:#DED3BF; --control:#7D6C57;
+  --action:#7A4419; --actionInk:#fff; --accent:#7A4419;
+  --secondary:#E9DECA; --secondaryInk:#4A3420; --tint:#EFE6D4;
+  --controlRadius:8px; --panelRadius:12px;
+}
+.page.page[data-palette=kertas][data-theme=dark] {
+  --canvas:#1C1813; --surface:#27211A; --ink:#E5DCCD; --muted:#B5A994;
+  --frame:#3D342A; --line:#3D342A; --control:#8F7D64;
+  --action:#E0A96D; --actionInk:#231A10; --accent:#E0A96D;
+  --secondary:#332B21; --secondaryInk:#E5DCCD; --tint:#372E23;
+}
 @media(prefers-color-scheme:dark) {
+  .page.page[data-palette=kertas][data-theme=system] {
+    --canvas:#1C1813; --surface:#27211A; --ink:#E5DCCD; --muted:#B5A994;
+    --frame:#3D342A; --line:#3D342A; --control:#8F7D64;
+    --action:#E0A96D; --actionInk:#231A10; --accent:#E0A96D;
+    --secondary:#332B21; --secondaryInk:#E5DCCD; --tint:#372E23;
+  }
   .page.page[data-palette=pastel-dreams][data-theme=system] {
     --canvas:#1c1917; --surface:#2d2535; --ink:oklch(.93 .033 272.788); --muted:oklch(.714 .019 261.325);
     --frame:#3f324a; --line:#3f324a; --control:#947ea8;
@@ -49,6 +68,7 @@
     --secondary:#11172c; --secondaryInk:#fdfcfe; --tint:#1a1f42;
   }
 }
+@media(min-width:1100px) { .page.page[data-panel=open] { padding-right:calc(var(--ahsp-panel-w,440px) + 24px); } }
 .appearance { display:flex; align-items:center; gap:4px; min-width:0; grid-column:2; grid-row:1; justify-self:end; }
 .headerTools { display:flex; align-items:center; gap:4px; min-width:0; grid-column:2; grid-row:1; justify-self:end; }
 .page.page .approvalIcon { display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:0 0 auto; min-height:44px; padding:0 10px; border:1px solid transparent; color:var(--muted); font-size:13px; text-decoration:none; }
@@ -74,6 +94,7 @@
 .paletteSwatch { display:block; width:22px; height:22px; border:1px solid var(--control); border-left:7px solid #db0000; background:#fff; border-radius:3px; flex-shrink:0; }
 .paletteSwatch[data-swatch=pastel-dreams] { background:#f7f3fa; border-left-color:#a78bfa; }
 .paletteSwatch[data-swatch=indigo-frost] { background:#fdfcfe; border-left-color:#03035e; }
+.paletteSwatch[data-swatch=kertas] { background:#F2EBDD; border-left-color:#7A4419; }
 .page.page .appearancePanel .systemMode { display:flex; flex-direction:row; align-items:center; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); min-height:44px; font-size:13px; font-weight:400; cursor:pointer; }
 .systemMode input { width:16px; height:16px; min-height:0; flex-shrink:0; }
 @supports(position-anchor:--ahsp-appearance) {
@@ -138,14 +159,13 @@
 .page.page section[data-rab-summary] { border:1px solid var(--frame); border-radius:var(--panelRadius); padding:24px; margin-top:24px; }
 .page.page [data-rab-summary]>div:first-child { padding-bottom:12px; border-bottom:1px solid var(--line); }
 .page.page [data-rab-summary] dd { letter-spacing:-.02em; }
-.page.page [data-rab-summary] dl:first-child>dd:first-of-type { color:var(--accent); }
 .page.page [data-rab-summary]>dl:last-of-type { padding-top:16px; }
 .workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin-top:24px; }
 .workspace:empty { display:none; }
 .workspace[data-stage=config],.workspace[data-stage=matching] { display:none; }
 .page.page .workspace>section[data-rab-panel] { margin-top:0; min-width:0; }
 .page.page .workspace[data-stage=results]>section[data-rab-panel] { padding:16px 20px; }
-.workspace[data-stage=empty],.workspace[data-stage=reading] { grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr); align-items:stretch; }
+.workspace[data-stage=empty],.workspace[data-stage=reading] { grid-template-columns:minmax(0,1fr); align-items:start; }
 .workspace[data-stage=empty]>section[aria-label="Perhitungan tersimpan"],.workspace[data-stage=reading]>section[aria-label="Perhitungan tersimpan"] { order:2; }
 .workspace>section[aria-labelledby=upload-title] p { max-width:66ch; font-size:13px; }
 .page.page input[type=file] { margin-top:4px; min-height:72px; border:1px solid var(--frame); padding:14px; background:var(--tint); }

@@ -12,7 +12,7 @@ async function setMode(page, mode) {
 
 async function setPalette(page, palette) {
   await page.getByRole('button', { name: /^Pilih tema:/ }).click()
-  await page.getByRole('dialog', { name: 'Pilihan tema', exact: true }).getByRole('button', { name: { 'swiss-red': 'Swiss Red', 'pastel-dreams': 'Pastel Dreams', 'indigo-frost': 'Indigo Frost' }[palette], exact: true }).click()
+  await page.getByRole('dialog', { name: 'Pilihan tema', exact: true }).getByRole('button', { name: { 'swiss-red': 'Swiss Red', 'pastel-dreams': 'Pastel Dreams', 'indigo-frost': 'Indigo Frost', kertas: 'Kertas' }[palette], exact: true }).click()
 }
 
 module.exports = { setMode, setPalette }

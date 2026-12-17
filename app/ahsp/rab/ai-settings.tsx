@@ -45,7 +45,7 @@ export default function AiSettings({ access, unlocked, profiles, reload, close, 
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Profil gagal disimpan.') } finally { setBusy(false) }
   }
   async function remove() {
-    if (!id || !window.confirm('Hapus profil API ini dari database? Hasil rekonsiliasi tetap tersedia.')) return
+    if (!id || !window.confirm('Hapus profil API ini? Hasil pencocokan tetap ada.')) return
     setBusy(true); setError('')
     try {
       const response = await fetch('/api/ahsp/rab/ai/profiles', { method: 'DELETE', headers: { 'content-type': 'application/json', 'x-ahsp-ai-access': access }, body: JSON.stringify({ id }) })

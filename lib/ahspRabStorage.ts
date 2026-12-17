@@ -1,8 +1,8 @@
-import type { RabRow, RabSheet } from './ahspRab'
+import type { AhspMatchMode, RabRow, RabSheet } from './ahspRab'
 import type { RabUsageReport } from './ahspRabUsage'
 
 export type RabSavedSession = {
-  version: 1; id: string; name: string; savedAt: string; filename: string;
+  version: 1; mode?: AhspMatchMode; id: string; name: string; savedAt: string; filename: string;
   sheets: RabSheet[]; selected: string[]; rows: RabRow[]; catalogAt: string;
   limitedAccepted: boolean; duplicatesAccepted: boolean; usageReport: RabUsageReport | null;
 }

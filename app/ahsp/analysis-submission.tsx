@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { ShieldCheck } from '@phosphor-icons/react'
 import type { AhspItem } from '@/lib/ahsp'
 import styles from './catalog.module.css'
 import { requestAhsp } from '@/lib/ahspRequest'
@@ -9,7 +10,7 @@ type Draft = { key: number; group: 'tenaga' | 'bahan' | 'alat'; name: string; co
 type Suggestion = { group: Draft['group']; name: string; unit: string; codes?: string[] }
 const empty = (key: number): Draft => ({ key, group: 'tenaga', name: '', code: '', unit: '', coefficient: '', expression: '' })
 
-export default function AnalysisSubmission({ item, expanded, onDirtyChange }: { item: AhspItem; expanded: boolean; onDirtyChange?: (dirty: boolean) => void }) {
+export default function AnalysisSubmission({ item, expanded, onDirtyChange, onSaved }: { item: AhspItem; expanded: boolean; onDirtyChange?: (dirty: boolean) => void; onSaved?: () => void }) {
   const section = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   // Rows keep their own key, so suggestions and pending searches stay with the row after another one is removed.
@@ -19,6 +20,10 @@ export default function AnalysisSubmission({ item, expanded, onDirtyChange }: { 
   const [sourceReference, setSourceReference] = useState('')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  const pinDialog = useRef<HTMLDialogElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const [pin, setPin] = useState('')
+  const [pinError, setPinError] = useState('')
   const [suggestions, setSuggestions] = useState<Record<number, Suggestion[]>>({})
   const [loadingSuggestions, setLoadingSuggestions] = useState<Record<number, boolean>>({})
   const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({})
@@ -54,12 +59,37 @@ export default function AnalysisSubmission({ item, expanded, onDirtyChange }: { 
     setSuggestions(current => ({ ...current, [id]: [] }))
   }
 
+  const toRows = () => components.map(row => ({ group: row.group, name: row.name, code: row.code, unit: row.unit, expression: row.expression, coefficient: row.coefficient.trim() === '' ? null : Number(row.coefficient.replace(',', '.')) }))
+  const validRows = (rows: ReturnType<typeof toRows>) => !rows.some(row => row.coefficient !== null && (!Number.isFinite(row.coefficient) || row.coefficient < 0))
+
+  function askPin() {
+    if (!formRef.current?.reportValidity()) return
+    if (!validRows(toRows())) { setMessage('Koefisien harus angka nol atau lebih.'); return }
+    setMessage(''); setPinError(''); setPin('')
+    pinDialog.current?.showModal()
+  }
+
+  async function saveAndVerify(event: React.FormEvent) {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true); setPinError('')
+    try {
+      const { response, body } = await requestAhsp('/api/ahsp/approval/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: item.id, sourceReference, components: toRows(), pin }) }, 'Perubahan gagal disimpan.')
+      if (!response.ok) throw new Error(body.error || 'Perubahan gagal disimpan.')
+      setPin('')
+      onDirtyChange?.(false)
+      pinDialog.current?.close()
+      onSaved?.()
+    } catch (error) { setPinError(error instanceof Error ? error.message : 'Perubahan gagal disimpan.') }
+    finally { setSaving(false) }
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (saving || sent) return
     setSaving(true); setMessage('')
-    const rows = components.map(row => ({ group: row.group, name: row.name, code: row.code, unit: row.unit, expression: row.expression, coefficient: row.coefficient.trim() === '' ? null : Number(row.coefficient.replace(',', '.')) }))
-    if (rows.some(row => row.coefficient !== null && (!Number.isFinite(row.coefficient) || row.coefficient < 0))) { setMessage('Koefisien harus angka nol atau lebih.'); setSaving(false); return }
+    const rows = toRows()
+    if (!validRows(rows)) { setMessage('Koefisien harus angka nol atau lebih.'); setSaving(false); return }
     try {
       const { response, body } = await requestAhsp('/api/ahsp/analysis-submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: item.id, sourceReference, components: rows }) }, 'Usulan gagal dikirim.')
       if (!response.ok) throw new Error(body.error || 'Usulan gagal dikirim.')
@@ -74,7 +104,7 @@ export default function AnalysisSubmission({ item, expanded, onDirtyChange }: { 
     <div id={`submission-${item.id}`} hidden={!expanded}>
     <h3 ref={heading} tabIndex={-1} id={`submission-title-${item.id}`}>Usulkan rincian analisis</h3>
     <p>Isi komponen berdasarkan dokumen sumber. Usulan baru masuk antrean; isi katalog berubah setelah disetujui admin.</p>
-    <form onSubmit={submit} onChange={() => onDirtyChange?.(true)} onClick={event => { if ((event.target as HTMLElement).closest('button[type=button]')) onDirtyChange?.(true) }}>
+    <form ref={formRef} onSubmit={submit} onChange={() => onDirtyChange?.(true)} onClick={event => { if ((event.target as HTMLElement).closest('button[type=button]')) onDirtyChange?.(true) }}>
       <fieldset className={styles.submissionFields} disabled={saving || sent}>
       <label>Sumber dan lokasi rujukan<input required maxLength={500} value={sourceReference} onChange={e => setSourceReference(e.target.value)} placeholder="Contoh: Lampiran II, halaman 18, tabel 2" /></label>
       {components.map((row, index) => <fieldset key={row.key} className={styles.manualRow}>
@@ -88,11 +118,20 @@ export default function AnalysisSubmission({ item, expanded, onDirtyChange }: { 
         <label>Rumus sumber (opsional)<input maxLength={500} value={row.expression} onChange={e => update(row.key, 'expression', e.target.value)} placeholder="Rumus sesuai dokumen" /></label>
         {components.length > 1 && <button type="button" onClick={() => remove(row.key)}>Hapus komponen</button>}
       </fieldset>)}
-      <div><button type="button" onClick={() => { const key = nextKey.current++; setComponents(rows => [...rows, empty(key)]) }}>Tambah komponen</button> <button type="submit">{saving ? 'Mengirim…' : sent ? 'Sudah terkirim' : 'Kirim untuk approval'}</button></div>
+      <div><button type="button" onClick={() => { const key = nextKey.current++; setComponents(rows => [...rows, empty(key)]) }}>Tambah komponen</button> <button type="submit">{saving ? 'Mengirim…' : sent ? 'Sudah terkirim' : 'Kirim untuk approval'}</button> <button type="button" onClick={askPin}>Simpan dan verifikasi</button></div>
       </fieldset>
       <p role="status" aria-live="polite">{message}</p>
       {sent && <button type="button" onClick={() => { setSent(false); setMessage('') }}>Ubah dan kirim usulan lain</button>}
     </form>
+    <dialog ref={pinDialog} className={styles.archiveDialog} aria-labelledby={`verify-title-${item.id}`} onClose={() => { setPin(''); setPinError('') }}>
+      <form onSubmit={saveAndVerify}>
+        <header className={styles.archiveHeading}><span className={styles.archiveGlyph} aria-hidden="true"><ShieldCheck size={22} /></span><div><h2 id={`verify-title-${item.id}`}>Simpan dan verifikasi?</h2><p>Komponen akan menggantikan data katalog dan item berstatus Verified. Masukkan PIN admin untuk menyimpan.</p></div></header>
+        <section className={styles.archiveItem} aria-label="Item yang diverifikasi"><strong>{item.code || 'Tanpa kode'}</strong><p>{item.name}</p></section>
+        <label>PIN admin<input autoFocus autoComplete="current-password" inputMode="numeric" type="password" pattern="[0-9]{6,12}" minLength={6} maxLength={12} required value={pin} onChange={event => setPin(event.target.value)} disabled={saving} /></label>
+        {pinError && <p className={styles.archiveError} role="alert">{pinError}</p>}
+        <footer className={styles.archiveActions}><button type="button" className={styles.archiveCancel} disabled={saving} onClick={() => pinDialog.current?.close()}>Batal</button><button type="submit" className={styles.archiveConfirm} disabled={saving || !/^\d{6,12}$/.test(pin)}>{saving ? 'Menyimpan…' : 'Simpan dan verifikasi'}</button></footer>
+      </form>
+    </dialog>
     </div>
   </section>
 }

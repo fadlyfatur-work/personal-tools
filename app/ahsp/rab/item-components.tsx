@@ -55,6 +55,20 @@ export function useRabComponents(ids: string[]) {
   return { data, loading, error, reload: () => { for (const id of JSON.parse(key)) delete cache.current[id]; setRevision(n => n + 1) } }
 }
 
+const noteTag = (sentence: string): { label: string; detail: string; warn: boolean } => {
+  const count = sentence.match(/^(\d+) /)?.[1]
+  if (/komponen tidak dihitung/.test(sentence)) return { label: `${count ?? ''} komponen tidak dihitung`.trim(), detail: sentence, warn: true }
+  if (/^Identitas komponen dibaca/.test(sentence)) return { label: 'Komponen dari teks sumber', detail: sentence, warn: false }
+  if (/baris tabel belum dapat dibaca/.test(sentence)) return { label: `${count ?? ''} baris belum terbaca`.trim(), detail: sentence, warn: true }
+  if (/tanpa rincian MPTK|belum tersedia untuk item ini/.test(sentence)) return { label: 'Tanpa rincian MPTK', detail: `${sentence} Biaya ini tidak punya daftar tenaga, material, atau peralatan.`, warn: false }
+  if (/belum terpetakan/.test(sentence)) return { label: 'MPTK belum terpetakan', detail: sentence, warn: true }
+  if (/belum diimpor/.test(sentence)) return { label: 'Analisis belum diimpor', detail: sentence, warn: true }
+  if (/perlu ditinjau/.test(sentence)) return { label: 'Analisis perlu ditinjau', detail: sentence, warn: true }
+  if (/belum terverifikasi/.test(sentence)) return { label: 'Rujukan belum terverifikasi', detail: sentence, warn: true }
+  return { label: sentence.replace(/\.$/, ''), detail: sentence, warn: false }
+}
+const noteTags = (note: string) => note.split(/(?<=\.)\s+(?=[A-Z0-9])/).map(part => part.trim()).filter(Boolean).map(noteTag)
+
 export default function ItemComponents({ item, data, loading, error, reload, compact = false }: {
   item: RabCandidate; data?: RabUsageAnalysis | null; loading: boolean; error: string; reload: () => void; compact?: boolean;
 }) {
@@ -63,7 +77,8 @@ export default function ItemComponents({ item, data, loading, error, reload, com
   if (error && !data) return <p className={styles.help} role="alert">{error} <button type="button" onClick={reload}>Muat ulang informasi MPTK</button></p>
   return <div className={compact ? styles.componentSummary : styles.componentInfo}>
     {!compact && <><h3>Informasi komponen MPTK</h3><p>{item.code || 'Tanpa kode'} · {item.name} · {item.regulation}</p></>}
-    {groups.length ? <div className={styles.componentBadges} role="group" aria-label={`Jenis komponen ${item.code || item.name}`}>{groups.map(g => <span className={styles.componentBadge} key={g.group}>{g.name} ({g.components.length})</span>)}</div> : <small>{data?.note || 'Rincian MPTK belum tersedia untuk item ini.'}</small>}
-    {!compact && groups.length > 0 && <><div className={styles.componentList} tabIndex={0} role="region" aria-label="Daftar komponen MPTK">{groups.map(g => <section key={g.group}><h4>{g.name}</h4><ul>{g.components.map((c, index) => <li key={index}>{c.name} · {c.unit}{c.code && ` · ${c.code}`}</li>)}</ul></section>)}</div>{data?.note && <p className={styles.help}>{data.note}</p>}</>}
+    {groups.length ? <div className={styles.componentBadges} role="group" aria-label={`Jenis komponen ${item.code || item.name}`}>{groups.map(g => <span className={styles.componentBadge} key={g.group} title={`${g.components.length} komponen ${g.name.toLowerCase()} pada analisis item ini.`}>{g.name} ({g.components.length})</span>)}</div> : null}
+    {!compact && groups.length > 0 && <><div className={styles.componentList} tabIndex={0} role="region" aria-label="Daftar komponen MPTK">{groups.map(g => <section key={g.group}><h4>{g.name}</h4><ul>{g.components.map((c, index) => <li key={index}>{c.name} · {c.unit}{c.code && ` · ${c.code}`}</li>)}</ul></section>)}</div></>}
+    {(() => { const tags = noteTags(data?.note || (groups.length ? '' : 'Rincian MPTK belum tersedia untuk item ini.')); return tags.length > 0 && <span className={styles.tags}>{tags.map(tag => <span key={tag.label} className={styles.tag} data-kind={tag.warn ? 'warn' : undefined} title={tag.detail}>{tag.label}</span>)}</span> })()}
   </div>
 }
