@@ -103,7 +103,7 @@
   .drawerHeader{top:-16px;margin:-16px -16px 0;padding:16px 16px 10px}
   .online{margin-left:0}
 }
-.split{display:flex;align-items:stretch;min-height:calc(100dvh - 45px)}
+.split{display:flex;align-items:stretch;min-height:calc(100dvh - var(--office-bar) - 2 * var(--office-gap) - 2px)}
 .area{flex:1;min-width:0}
 .panelForm{display:grid;gap:10px}
 .conflict{display:flex;flex-wrap:wrap;gap:6px}

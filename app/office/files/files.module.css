@@ -1,8 +1,8 @@
 .crumb{display:inline-flex;align-items:center;gap:4px;min-width:0}
 .crumb > button{padding:0 6px;margin-left:-6px}
-.split{display:flex;align-items:stretch;min-height:calc(100dvh - 45px)}
+.split{display:flex;align-items:stretch;min-height:calc(100dvh - var(--office-bar) - 2 * var(--office-gap) - 2px)}
 .list{flex:1;min-width:0}
-.lead{padding:8px 16px;border-bottom:1px solid var(--suite-line)}
+.lead{padding:10px 24px;border-bottom:1px solid var(--suite-line)}
 .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .desc{flex:1.4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .date{width:100px;text-align:right}

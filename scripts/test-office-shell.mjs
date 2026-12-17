@@ -52,3 +52,17 @@ assert.ok(member2.includes('Keluar'))
   for(const f of files){const css=fs.readFileSync(f,'utf8');for(const old of ['font-size:13px','font-size:12px','min-height:32px','border-radius:6px'])assert.ok(!css.includes(old),`${f} still has ${old}`)}
   assert.match(fs.readFileSync('app/office/ui/ui.module.css','utf8'),/min-height:var\(--office-ctrl\)/)
 }
+// Lapang spacing: content never touches the main panel edge; sections share the 24px side inset
+{
+  const fs=await import('node:fs')
+  const read=p=>fs.readFileSync(p,'utf8')
+  const doc=read('app/office/letters/documents.module.css')
+  assert.match(doc,/\.embedded\{padding:24px;[^}]*font-family:inherit;font-size:inherit/,'generator surat keeps the 24px inset and Office type')
+  assert.ok(!/\.embedded\{padding:0/.test(doc),'no zero-padding override for the embedded generator')
+  assert.match(read('app/office/meetings/meetings.module.css'),/\.editor\{[^}]*margin:20px 24px/,'meeting editor sits inside the panel')
+  assert.match(read('app/office/ui/ui.module.css'),/\.toolbar~:is\(\.error,\.success\)\{margin:16px 24px 0\}/,'messages right under a toolbar are inset')
+  for(const [f,sel] of [['app/office/files/files.module.css','lead'],['app/office/monitoring/monitoring.module.css','filters'],['app/office/monitoring/monitoring.module.css','group'],['app/office/monitoring/monitoring.module.css','notices'],['app/office/settings/ai/ai-settings.module.css','section']])
+    assert.match(read(f),new RegExp(`\\.${sel}\\{[^}]*padding:[0-9]+px 24px`),`${f} .${sel} uses the 24px side inset`)
+  for(const f of ['app/office/editors.module.css','app/office/files/files.module.css','app/office/monitoring/monitoring.module.css','app/office/settings/ai/ai-settings.module.css','app/office/tasks/board.module.css'])
+    assert.ok(!read(f).includes('100dvh - 45px'),`${f} still sizes against the old 45px toolbar`)
+}

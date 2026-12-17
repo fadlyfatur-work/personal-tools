@@ -73,3 +73,4 @@ button.row{width:100%;border-left:0;border-right:0;border-top:0;background:trans
 .eye:focus-visible{outline:2px solid var(--suite-accent);outline-offset:1px}
 @media(pointer:coarse){.eye{width:40px;height:40px}.password>input{padding-right:46px}}
 .panelWide{width:min(680px,100%)}
+.toolbar~:is(.error,.success){margin:16px 24px 0}
