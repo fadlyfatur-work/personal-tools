@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       if ((result.data?.length ?? 0) < 1000) break
       if (start >= 49000) throw new Error('Component batch limit')
     }
-    const identity = (item: AhspItem) => ({ id: item.id, code: item.code, name: item.name, unit: item.unit, regulation: item.regulation, regulation_status: item.regulation_status })
+    const identity = (item: AhspItem) => ({ id: item.id, code: item.code, name: item.name, unit: item.unit, regulation: item.regulation, regulation_status: item.regulation_status, field: item.field })
     const analyses: RabUsageAnalysis[] = resolved.map(({ item, analysis }) => {
       const source = validated.filter(row => row.item_id === analysis.id)
       const validIdentities = source.filter(row => Array.isArray(row.component.validation_issues) && row.component.validation_issues.length === 0)

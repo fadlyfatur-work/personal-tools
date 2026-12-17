@@ -30,7 +30,7 @@ async function main(){
    if(route==='/ahsp')await page.locator('main>div[inert]').waitFor({state:'hidden'})
    if(route==='/ahsp/mptk')await page.getByText('Koefisien menurut pekerjaan',{exact:true}).waitFor()
    const name=route==='/ahsp'?'catalog':route.split('/').at(-1)
-   for(const paletteName of ['swiss-red','pastel-dreams','indigo-frost'])for(const width of [1440,768,390,320])for(const theme of ['light','dark','system']){
+   for(const paletteName of ['swiss-red','pastel-dreams','indigo-frost','kertas'])for(const width of [1440,768,390,320])for(const theme of ['light','dark','system']){
     await page.setViewportSize({width,height:1000})
     await page.emulateMedia({colorScheme:theme==='system'?'dark':'light'})
     await setPalette(page,paletteName)
@@ -50,7 +50,7 @@ async function main(){
      const color=value=>{ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3)}
      return {background:color(s.backgroundColor),color:color(s.color),action:color(s.getPropertyValue('--action')),actionInk:color(s.getPropertyValue('--actionInk')),accent:color(s.getPropertyValue('--accent')),muted:color(s.getPropertyValue('--muted')),surface:color(s.getPropertyValue('--surface')),radius:s.getPropertyValue('--controlRadius').trim()}
     })
-    const expectedAction=paletteName==='swiss-red'?'#db0000':paletteName==='pastel-dreams'?theme==='light'?'#a78bfa':'#c0aafd':theme==='light'?'#03035e':'#0f2ea9'
+    const expectedAction=paletteName==='swiss-red'?'#db0000':paletteName==='kertas'?theme==='light'?'#7a4419':'#e0a96d':paletteName==='pastel-dreams'?theme==='light'?'#a78bfa':'#c0aafd':theme==='light'?'#03035e':'#0f2ea9'
     assert.deepEqual(palette.action,expectedAction.match(/[0-9a-f]{2}/g).map(value=>parseInt(value,16)))
     assert.ok(contrast(palette.color,palette.background)>=4.5,`${paletteName} body contrast`)
     assert.ok(contrast(palette.actionInk,palette.action)>=4.5,`${paletteName} action contrast`)
@@ -76,7 +76,7 @@ async function main(){
    }
    if(route!=='/ahsp/rab'){
     const dialog=page.getByRole('dialog')
-    for(const paletteName of ['swiss-red','pastel-dreams','indigo-frost'])for(const width of [1440,390,320])for(const theme of ['light','dark']){
+    for(const paletteName of ['swiss-red','pastel-dreams','indigo-frost','kertas'])for(const width of [1440,390,320])for(const theme of ['light','dark']){
      await page.setViewportSize({width,height:1000})
      await page.locator('main').evaluate((element,value)=>element.setAttribute('data-theme',value),theme)
      await page.locator('main').evaluate((element,value)=>element.setAttribute('data-palette',value),paletteName)

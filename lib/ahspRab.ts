@@ -6,7 +6,7 @@ export const RAB_MAX_BYTES = 10 * 1024 * 1024
 export type AhspMatchMode = 'umum' | 'rab'
 export const rabRowLimitError = (sheet: { name: string; lastRow: number }) => sheet.lastRow > RAB_MAX_ROWS ? `Sheet ${sheet.name} berisi ${sheet.lastRow.toLocaleString('id-ID')} baris. Maks. ${RAB_MAX_ROWS.toLocaleString('id-ID')} baris per sheet; pisahkan ke sheet lain lalu unggah ulang.` : ''
 export const RAB_FIELDS = { name: 'Uraian pekerjaan', code: 'Kode', unit: 'Satuan', volume: 'Volume', price: 'Harga Satuan (Rupiah)', total: 'Total Harga (Rupiah)' } as const
-export type RabCandidate = { id: string; code: string; name: string; unit: string; regulation: string; regulation_status: string }
+export type RabCandidate = { id: string; code: string; name: string; unit: string; regulation: string; regulation_status: string; field?: string }
 export type RabCell = { text: string; value: number | null; formula: boolean; error?: boolean }
 export type RabMerge = { from: number; to: number; left: number; right: number; ref: string }
 export type RabMapping = { name: string; code: string; unit: string; volume: string; price: string; total: string; start: number }
@@ -181,7 +181,7 @@ export function extractRabRows(sheet: RabSheet, sourceMapping: RabMapping, mode:
     }
     const item = read(row, name, `${mapping.name}${row}`)
     const helper = /^b$/i.test(name) && /^c$/i.test(item.unit) && /^a$/i.test(item.code)
-    const hasFacts = Boolean(item.unit && item.unit !== '-') || (mode === 'umum' ? Boolean(item.code.trim()) : [item.volume, item.price, item.total].some(v => v !== null))
+    const hasFacts = Boolean(item.unit && item.unit !== '-') || (mode === 'umum' ? /\d/.test(item.code) && /[.()]/.test(item.code) : [item.volume, item.price, item.total].some(v => v !== null))
     const priced = hasRabPrice(item.price, item.raw.price)
     if (!item.excluded && !priced && (!hasFacts || helper)) { item.excluded = true; item.reviewed = helper; item.exclusion = helper ? 'Baris penunjuk kolom Excel.' : 'Tidak memiliki satuan atau angka pendukung; periksa apakah judul atau pekerjaan, termasuk kelompok berkode.' }
     result.push(item)
@@ -210,7 +210,7 @@ export function rabDifferences(row: Pick<RabRow, 'name' | 'unit'>, candidate: Ra
   if (JSON.stringify(specs(row.name)) !== JSON.stringify(specs(candidate.name))) warnings.push('Angka spesifikasi dalam uraian berbeda atau belum lengkap.')
   const a = rabText(row.name), b = rabText(candidate.name)
   for (const [first, second] of [['manual', 'mekanis'], ['ac-wc', 'ac-bc']]) if ((a.includes(first) && b.includes(second)) || (a.includes(second) && b.includes(first))) warnings.push('Metode atau jenis pekerjaan berbeda.')
-  if (a !== b) warnings.push('Uraian berbeda; periksa kelas, ukuran, dan metode pekerjaan.')
+  if (a !== b) warnings.push('Uraian berbeda. Cek kelas mutu, ukuran, dan metode kerja.')
   return warnings
 }
 export function rabSuggestions(name: string, catalog: RabCandidate[], mode: 'like' | 'phrases' = 'phrases', query = '', unit = ''): RabCandidate[] {
@@ -235,14 +235,21 @@ export function matchRabRow(row: RabRow, catalog: RabCandidate[]): RabRow {
   const candidate = row.reviewed && exact.length && distinct.size === 1 ? exact.find(rabPrimary) ?? exact[0] : null
   return { ...row, candidates: candidates.slice(0, 8), candidate, status: candidate ? 'matched' : candidates.length || !row.reviewed ? 'review' : 'missing' }
 }
+export function rabMappingConflict(mapping: RabMapping, mode: AhspMatchMode = 'rab'): string {
+  const keys = mode === 'umum' ? ['code', 'name', 'unit'] as const : ['code', 'name', 'unit', 'volume', 'price', 'total'] as const
+  const cols = keys.map(key => mapping[key]).filter(Boolean)
+  return new Set(cols).size === cols.length ? '' : 'Kolom tidak boleh dipakai untuk dua jenis data.'
+}
 export function matchAhspRow(row: RabRow, catalog: RabCandidate[], mode: AhspMatchMode = 'rab'): RabRow {
-  const code = rabText(row.code)
+  const codeKey = (value: string) => rabText(value).replace(/\s+/g, '')
+  const code = codeKey(row.code)
   if (mode === 'rab' || !code || row.excluded || row.manual || row.noMatch) return matchRabRow(row, catalog)
-  const coded = catalog.filter(candidate => rabText(candidate.code) === code)
+  const coded = catalog.filter(candidate => codeKey(candidate.code) === code)
   if (!coded.length) return matchRabRow(row, catalog)
   const primary = coded.filter(rabPrimary)
-  const pool = primary.length ? primary : coded
-  if (pool.length > 1) return { ...row, candidates: pool.slice(0, 8), candidate: null, status: 'review' }
+  const pool = (primary.length ? primary : coded).slice().sort((a, b) => regulationRank(a) - regulationRank(b))
+  const sameItem = new Set(pool.map(candidate => `${rabText(candidate.name)}:${rabUnit(candidate.unit)}`)).size === 1
+  if (pool.length > 1 && !sameItem) return { ...row, candidates: pool.slice(0, 8), candidate: null, status: 'review' }
   const entry = pool[0]
   const similar = rabUnit(row.unit) === rabUnit(entry.unit) || rabSuggestions(row.name, [entry], 'like').length > 0 || rabSuggestions(row.name, [entry], 'phrases').length > 0
   const candidates = [entry, ...coded.filter(candidate => candidate !== entry)].slice(0, 8)

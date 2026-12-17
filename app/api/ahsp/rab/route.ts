@@ -13,7 +13,7 @@ async function loadCatalog(revision: string) {
   const db = getSupabaseAdmin()
   const items: RabCandidate[] = []
   for (let start = 0; start < 50000; start += 1000) {
-    const { data, error } = await db.from('ahsp_items').select('id,code,name,unit,regulation,regulation_status').in('regulation', AHSP_CATALOG_REGULATIONS).is('archived_at', null).order('id').range(start, start + 999)
+    const { data, error } = await db.from('ahsp_items').select('id,code,name,unit,regulation,regulation_status,field').in('regulation', AHSP_CATALOG_REGULATIONS).is('archived_at', null).order('id').range(start, start + 999)
     if (error) throw error
     items.push(...data)
     if (data.length < 1000) return { items, loadedAt: new Date().toISOString(), expires: Date.now() + 5 * 60 * 1000, revision }

@@ -1,0 +1,11 @@
+.overlay { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; background:transparent; color:var(--ink); }
+.overlay[open] { display:grid; place-items:center; }
+.overlay::backdrop { background:rgba(20,20,20,.38); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.card { display:grid; justify-items:center; gap:16px; width:min(380px,calc(100vw - 32px)); padding:32px 28px 28px; text-align:center; background:var(--surface); border:1px solid var(--line); border-radius:var(--panelRadius,12px); box-shadow:0 12px 40px rgba(0,0,0,.2); }
+.spinner { width:56px; height:56px; border:5px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:busy-spin .9s linear infinite; }
+.text strong { display:block; font-size:16px; }
+.text p { margin:6px 0 0; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+.progress { width:100%; height:8px; accent-color:var(--accent); }
+@keyframes busy-spin { to { transform:rotate(360deg); } }
+@keyframes busy-pulse { from { opacity:.35; } to { opacity:1; } }
+@media(prefers-reduced-motion:reduce) { .spinner { animation:busy-pulse 1.2s ease-in-out infinite alternate; } }

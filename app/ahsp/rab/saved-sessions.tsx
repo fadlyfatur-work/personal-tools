@@ -45,9 +45,8 @@ export default function SavedSessions({ current, activeId, disabled, onRestore, 
     catch { setError('Simpanan belum dapat dihapus. Coba lagi.') }
     finally { setBusy(false) }
   }
-  if (!loading && !sessions.length && !current) return null
-  return <section className={styles.savedPanel} data-rab-panel aria-label="Perhitungan tersimpan">
-    <div className={styles.savedHeader}><h2>Perhitungan tersimpan{sessions.length > 0 && ` (${sessions.length})`}</h2>{current && <button type="button" title="Disimpan di browser dan perangkat ini. Menghapus data situs akan menghapus simpanan." data-rab-save disabled={disabled || busy || loading} onClick={() => { setName(sessions.find(session => session.id === activeId)?.name ?? current.filename.replace(/\.xlsx$/i, '')); setError(''); setSaveOpen(true) }}><FloppyDisk size={18} aria-hidden="true" />Simpan perhitungan</button>}</div>
+  return <div data-rab-saved>
+    <div className={styles.savedHeader}><p>{sessions.length > 0 ? `${sessions.length} tersimpan di browser ini` : loading ? '' : 'Belum ada perhitungan tersimpan.'}</p>{current && <button type="button" title="Disimpan di browser dan perangkat ini. Menghapus data situs akan menghapus simpanan." data-rab-save disabled={disabled || busy || loading} onClick={() => { setName(sessions.find(session => session.id === activeId)?.name ?? current.filename.replace(/\.xlsx$/i, '')); setError(''); setSaveOpen(true) }}><FloppyDisk size={18} aria-hidden="true" />Simpan perhitungan</button>}</div>
     {(loading || busy) && <p className={base.loadingIndicator} role="status"><span className={base.spinner} aria-hidden="true" />{loading ? 'Memuat simpanan…' : 'Memproses simpanan…'}</p>}
     {status && <p className={styles.notice} role="status">{status}</p>}
     {error && !saveOpen && <p className={styles.problem} role="alert">{error}</p>}
@@ -56,5 +55,5 @@ export default function SavedSessions({ current, activeId, disabled, onRestore, 
       <div className={styles.modalHeader}><h2 id="save-rab-title">Simpan perhitungan</h2><button type="button" disabled={busy} onClick={() => dialog.current?.close()}>Tutup</button></div>
       <form className={styles.modalBody} onSubmit={event => { event.preventDefault(); void save() }}><label>Nama perhitungan<input autoFocus required maxLength={160} value={name} onChange={event => setName(event.target.value)} disabled={busy} /></label><p className={styles.help}>Sheet terpilih, koreksi, keputusan pasangan, dan rekap komponen yang sudah dimuat ikut disimpan.</p>{activeId && <p className={styles.help}>Menyimpan akan memperbarui perhitungan yang sedang dibuka.</p>}{error && <p className={styles.problem} role="alert">{error}</p>}<div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy || !name.trim()}>{busy && <span className={base.spinner} aria-hidden="true" />}{busy ? 'Menyimpan…' : 'Simpan'}</button></div></form>
     </dialog>
-  </section>
+  </div>
 }

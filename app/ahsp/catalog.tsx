@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { Archive, Check, Copy, Hammer, ListChecks, WarningCircle, X } from '@phosphor-icons/react'
+import { Archive, Check, Copy, Hammer, ListChecks, PushPin, WarningCircle, X } from '@phosphor-icons/react'
 import { AHSP_CATALOG_REGULATIONS, AHSP_ARCHIVED_REGULATION, AHSP_ARCHIVE_NOTICE, ahspPhraseSearchError, verificationLabels, ahspVerificationStatus, calculateAhsp, parseAhspNumber, AHSP_SMKK_UNIT_ID, parseAhspSearch, ahspTypeLabel, formatAhspItemCopy, formatAhspDifference, type AhspSearchStats, type AhspTypeCount, type AhspItem, type AhspSummary, type AhspOptions, type AhspSource } from '@/lib/ahsp'
 import styles from './catalog.module.css'
 import swiss from './swiss-red.module.css'
@@ -47,6 +47,7 @@ export default function AhspCatalog() {
   const [copyNotice, setCopyNotice] = useState<{ text: string; error: boolean } | null>(null)
   const [selected, setSelected] = useState<AhspSummary | null>(null)
   const [submissionOpen, setSubmissionOpen] = useState(false)
+  const [headerPinned, setHeaderPinned] = useState(false)
   const [itemDetail, setDetail] = useState<AhspItem | null>(null)
   const [referenceTarget, setReferenceTarget] = useState<AhspItem | null>(null)
   const [referenceReady, setReferenceReady] = useState(false)
@@ -231,7 +232,7 @@ export default function AhspCatalog() {
   const hasUnreadableInput = unreadable(volume) || unreadable(overhead) || Object.values(prices).some(value => unreadable(value, 'rupiah')) || Object.values(coefficients).some(value => unreadable(value))
   const pages = Math.max(1, Math.ceil(total / 30))
   const smkk = detail?.field === 'SMKK'
-  const incomplete = !!detail && !smkk && detail.analysis_status !== 'extracted'
+  const incomplete = !!detail && !smkk && (detail.analysis_status !== 'extracted' || ahspVerificationStatus(detail) === 'needs_review')
   // Same rule as calculateAhsp: an unreviewed breakdown blocks the total, except an SMKK item priced as one line.
   const blocked = !!detail && detail.analysis_status !== 'extracted' && !(smkk && detail.components.length === 0)
   const quantityLabel = smkk ? 'Kuantitas biaya' : 'Volume pekerjaan'
@@ -430,7 +431,7 @@ export default function AhspCatalog() {
 
     {/* The archive confirmation is portalled, but its events still bubble here in React: check the target. Escape is handled on keydown because browsers may skip a cancel event on a repeated press. */}
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="ahsp-dialog-title" onKeyDown={e => { if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node)) { e.preventDefault(); requestClose() } }} onCancel={e => { if (e.target === e.currentTarget) { e.preventDefault(); requestClose() } }} onClose={e => { if (e.target === e.currentTarget) { setSelected(null); setDetail(null); setSubmissionOpen(false) } }} onClick={e => { if (e.target === e.currentTarget) { const rect = e.currentTarget.getBoundingClientRect(); if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) requestClose() } }}>
-      <div className={styles.modalHeader}>
+      <div className={styles.modalHeader} data-pinned={headerPinned}>
         <div>
           <span className={styles.eyebrow}>{[selected?.code, selected?.field, selected?.regulation, detail && ahspTypeLabel(detail.ahsp_type), detail?.regulation_status].filter(Boolean).join(' · ')}</span>
           <h2 id="ahsp-dialog-title">{selected?.name}</h2>
@@ -441,7 +442,7 @@ export default function AhspCatalog() {
           </p>
           {selected?.regulation === AHSP_ARCHIVED_REGULATION && <p className={styles.archiveTag}>{AHSP_ARCHIVE_NOTICE}. Data ini merupakan arsip regulasi.</p>}
         </div>
-        <div className={styles.modalActions}>{detail && incomplete && !reference && <button type="button" className={styles.repairAction} data-expanded={submissionOpen} aria-label="Usulkan rincian analisis" title="Usulkan rincian analisis" aria-expanded={submissionOpen} aria-controls={`submission-${detail.id}`} onClick={() => { if (tab !== 'calculation') { setTab('calculation'); setSubmissionOpen(true) } else setSubmissionOpen(open => !open) }}><Hammer size={20} aria-hidden="true" /><span>Usulkan</span></button>}{itemDetail && <ArchiveAction key={itemDetail.id} item={itemDetail} theme={appearance.mode} palette={appearance.palette} onArchived={() => { close(); beginList(); setPage(1); setRetry(value => value + 1) }} />}<button type="button" autoFocus onClick={requestClose} className={styles.close} aria-label="Tutup rincian item pekerjaan" title="Tutup"><X size={20} aria-hidden="true" /></button></div>
+        <div className={styles.modalActions}>{detail && incomplete && !reference && <button type="button" className={styles.repairAction} data-expanded={submissionOpen} aria-label="Usulkan rincian analisis" title="Usulkan rincian analisis" aria-expanded={submissionOpen} aria-controls={`submission-${detail.id}`} onClick={() => { if (tab !== 'calculation') { setTab('calculation'); setSubmissionOpen(true) } else setSubmissionOpen(open => !open) }}><Hammer size={20} aria-hidden="true" /><span>Usulkan</span></button>}{itemDetail && <ArchiveAction key={itemDetail.id} item={itemDetail} theme={appearance.mode} palette={appearance.palette} onArchived={() => { close(); beginList(); setPage(1); setRetry(value => value + 1) }} />}<button type="button" className={styles.pinAction} aria-pressed={headerPinned} aria-label={headerPinned ? 'Lepas sematan header' : 'Sematkan header agar tetap terlihat saat menggulir'} title={headerPinned ? 'Lepas sematan header' : 'Sematkan header'} onClick={() => setHeaderPinned(value => !value)}><PushPin size={20} weight={headerPinned ? 'fill' : 'regular'} aria-hidden="true" /></button><button type="button" autoFocus onClick={requestClose} className={styles.close} aria-label="Tutup rincian item pekerjaan" title="Tutup"><X size={20} aria-hidden="true" /></button></div>
       </div>
       {!detail && !detailError && <p className={styles.empty} role="status"><span className={styles.loadingIndicator}><span className={styles.spinner} aria-hidden="true" />Memuat komponen dan lampiran…</span></p>}
       {detailError && <div className={styles.notice} role="alert"><p>{detailError}</p><button type="button" onClick={() => { setDetailError(''); setDetailRetry(n => n + 1) }}>Muat ulang analisis</button></div>}
@@ -505,7 +506,7 @@ export default function AhspCatalog() {
             {source && documentItem && <SourcePages key={documentItem.id} source={source} item={documentItem} />}
             {documentItem?.source_text ? <details className={styles.sourceText} open><summary>Teks tabel, asumsi, dan catatan sumber</summary><pre>{documentItem.source_text}</pre></details> : <p className={styles.warning}>Halaman analisis belum terpetakan. Pencocokan nama atau kode saja belum membuktikan bahwa koefisiennya sesuai.</p>}
           </>}
-          {detail.analysis_status !== 'extracted' && detail.field !== 'SMKK' && !reference && <AnalysisSubmission key={detail.id} item={detail} expanded={submissionOpen && tab === 'calculation'} onDirtyChange={setSubmissionDirty} />}
+          {incomplete && !reference && <AnalysisSubmission key={detail.id} item={detail} expanded={submissionOpen && tab === 'calculation'} onDirtyChange={setSubmissionDirty} onSaved={() => { close(); beginList(); setPage(1); setRetry(value => value + 1) }} />}
         </div>
       </>}
     </dialog>
