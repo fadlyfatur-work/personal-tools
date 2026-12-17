@@ -14,12 +14,12 @@
 .form{display:grid;gap:10px}
 .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
 .stack{display:grid;gap:6px;padding-top:8px;border-top:1px solid var(--suite-line)}
-.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:var(--office-text)}
 .facts dt{color:var(--suite-muted)}
 .facts dd{margin:0;overflow-wrap:anywhere}
 .kind{display:flex;gap:16px;margin:0;padding:0;border:0}
-.kind label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
-.upload{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 8px;font-size:13px}
+.kind label{display:inline-flex;align-items:center;gap:6px;font-size:var(--office-text);cursor:pointer}
+.upload{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 8px;font-size:var(--office-text)}
 .uploadBar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--suite-inset);overflow:hidden}
 .uploadBar span{display:block;height:100%;background:var(--suite-accent);transition:width .2s}
 @media(max-width:700px){.desc,.date{display:none}}

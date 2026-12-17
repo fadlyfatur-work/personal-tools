@@ -37,7 +37,7 @@ assert.match(pw,/<button[^>]*type="button"[^>]*aria-controls="pin-x"[^>]*aria-pr
 assert.match(r(ui.PasswordInput,{value:'',onChange(){}}),/aria-label="Tampilkan kata sandi"/)
 // a wide side panel for long text such as AI prompts
 assert.match((await import("node:fs")).readFileSync("app/office/ui/index.tsx","utf8"),/className=\{wide\?`\$\{s\.panel\} \$\{s\.panelWide\}`:s\.panel\}/)
-{ const css=(await import('node:fs')).readFileSync('app/office/ui/ui.module.css','utf8');assert.match(css,/\.panelWide\{width:min\(640px,100%\)\}/)
+{ const css=(await import('node:fs')).readFileSync('app/office/ui/ui.module.css','utf8');assert.match(css,/\.panelWide\{width:min\(680px,100%\)\}/)
   const ai=(await import('node:fs')).readFileSync('app/office/settings/ai/ai-settings.module.css','utf8');assert.match(ai,/textarea\.prompt\{min-height:max\(320px,calc\(100dvh - \d+px\)\)/)
   assert.match((await import('node:fs')).readFileSync('app/office/settings/ai/ai-settings.tsx','utf8'),/<SidePanel [^>]*wide/) }
 // SidePanel focuses itself once when opened; a new onClose each render must not pull focus out of a field

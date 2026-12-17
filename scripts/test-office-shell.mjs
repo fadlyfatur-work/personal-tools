@@ -38,3 +38,17 @@ const member2=renderToStaticMarkup(h(shell.OfficeShell,null,h(shell.RequireAccou
 assert.ok(member2.includes('ISI PAPAN'))
 assert.match(member2,/<a[^>]*href="\/office\/tasks"[^>]*aria-current="page"/)
 assert.ok(member2.includes('Keluar'))
+// Lapang design: Figtree, 15px text, 40px controls, 10px radius, floating panels; tokens scoped to Office only
+{
+  const fs=await import('node:fs'),path=await import('node:path')
+  assert.match(fs.readFileSync('app/office/layout.tsx','utf8'),/Figtree\(\{[^}]*variable:\s*'--font-office'/)
+  const shell=fs.readFileSync('app/office/ui/shell.module.css','utf8')
+  for(const token of ['--office-text:15px','--office-text-sm:13px','--office-ctrl:40px','--office-radius:10px','--office-card-radius:14px','--office-bar:60px','--suite-accent:#24589f'])assert.ok(shell.includes(token),token)
+  assert.match(shell,/:global\(\[data-theme=dark\]\)>\.layout\{[^}]*--suite-accent:#3a6cb8/)
+  assert.match(shell,/@media\(prefers-color-scheme:dark\)\{:global\(\[data-theme=system\]\)>\.layout\{[^}]*--suite-accent:#3a6cb8/)
+  assert.match(shell,/\.sidebar\{[^}]*border-radius:var\(--office-card-radius\)/,'floating sidebar')
+  assert.match(shell,/\.main\{[^}]*overflow:clip/,'rounded main keeps sticky toolbars working')
+  const files=[];const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);e.isDirectory()?walk(p):p.endsWith('.module.css')&&files.push(p)}};walk('app/office')
+  for(const f of files){const css=fs.readFileSync(f,'utf8');for(const old of ['font-size:13px','font-size:12px','min-height:32px','border-radius:6px'])assert.ok(!css.includes(old),`${f} still has ${old}`)}
+  assert.match(fs.readFileSync('app/office/ui/ui.module.css','utf8'),/min-height:var\(--office-ctrl\)/)
+}
