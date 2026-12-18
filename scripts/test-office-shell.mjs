@@ -66,3 +66,13 @@ assert.ok(member2.includes('Keluar'))
   for(const f of ['app/office/editors.module.css','app/office/files/files.module.css','app/office/monitoring/monitoring.module.css','app/office/settings/ai/ai-settings.module.css','app/office/tasks/board.module.css'])
     assert.ok(!read(f).includes('100dvh - 45px'),`${f} still sizes against the old 45px toolbar`)
 }
+// Ruang berkas opens on a grid of whole-card buttons, so the click target is the full card
+{
+  const fs=await import('node:fs')
+  const tsx=fs.readFileSync('app/office/files/rooms.tsx','utf8'),css=fs.readFileSync('app/office/files/files.module.css','utf8')
+  assert.match(tsx,/<ul className=\{f\.rooms\} aria-label="Daftar ruang">/,'room list is a real list')
+  assert.match(tsx,/<li key=\{room\.id\}><button type="button" className=\{f\.roomCard\}/,'each room is one card-sized button')
+  assert.match(css,/\.rooms\{[^}]*grid-template-columns:repeat\(auto-fill,minmax\(260px,1fr\)\)/,'responsive card grid')
+  assert.match(css,/\.roomCard\{[^}]*width:100%;[^}]*min-height:132px/,'card fills its cell')
+  assert.match(css,/\.roomCard:focus-visible\{outline:2px solid var\(--suite-accent\)/,'visible keyboard focus')
+}

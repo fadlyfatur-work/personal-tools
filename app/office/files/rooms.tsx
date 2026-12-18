@@ -141,12 +141,11 @@ export function Rooms(){
     {!data&&!error&&<Skeleton rows={5}/>}
     {data&&!data.rooms.length&&<EmptyState title={data.admin?'Belum ada ruang. Buat ruang pertama beserta PIN-nya.':'Belum ada ruang berkas. Hubungi pengelola untuk membuat ruang.'} action={data.admin?<button type="button" className={ui.button} onClick={()=>setCreating(true)}>Ruang baru</button>:undefined}/>}
     {!!data?.rooms.length&&!visible.length&&<EmptyState title={`Tidak ada ruang bernama "${query}".`}/>}
-    {!!visible.length&&<div role="list" aria-label="Daftar ruang">{visible.map(room=><button key={room.id} type="button" role="listitem" className={`${ui.row} ${f.roomRow}`} onClick={()=>select(room.id)}>
-      <FolderOpen size={16} aria-hidden="true"/>
-      <span className={f.name}>{room.name}</span>
-      <span className={`${ui.muted} ${f.desc}`}>{room.description}</span>
-      <span className={f.badge} data-state={roomStatus(room,Boolean(data?.admin))}>{roomStatus(room,Boolean(data?.admin))}</span>
-    </button>)}</div>}
+    {!!visible.length&&<ul className={f.rooms} aria-label="Daftar ruang">{visible.map(room=><li key={room.id}><button type="button" className={f.roomCard} onClick={()=>select(room.id)}>
+      <span className={f.roomHead}><span className={f.roomIcon}><FolderOpen size={20} aria-hidden="true"/></span><span className={f.badge} data-state={roomStatus(room,Boolean(data?.admin))}>{roomStatus(room,Boolean(data?.admin))}</span></span>
+      <span className={f.roomName}>{room.name}</span>
+      {room.description&&<span className={f.roomDesc}>{room.description}</span>}
+    </button></li>)}</ul>}
     {creating&&<RoomWizard onClose={()=>setCreating(false)} onCreated={room=>{setCreating(false);void load().then(()=>select(room.id))}}/>}
   </>
 }
