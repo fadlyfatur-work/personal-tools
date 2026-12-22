@@ -74,10 +74,8 @@ function drawStrip(c: CanvasRenderingContext2D, s: Settings, width: number, top:
   c.fillStyle = '#343a40'; c.fillRect(pad, separator, width - pad * 2, Math.max(1, u))
   const footer = separator + 36 * u
   c.fillStyle = '#9aa1a6'; c.font = `${24 * u}px Arial`
-  c.fillText('Dicap oleh Timemark', pad, footer, (width - pad * 2) * .45)
-  c.textAlign = 'right'
-  c.fillText('Waktu dan lokasi diisi pengguna', width - pad, footer, (width - pad * 2) * .52)
-  c.textAlign = 'left'; c.shadowColor = 'transparent'; c.shadowBlur = 0
+  c.fillText('Dicap oleh Timemark', pad, footer, width - pad * 2)
+  c.shadowColor = 'transparent'; c.shadowBlur = 0
 }
 
 function drawCode(c: CanvasRenderingContext2D, s: Settings, width: number, height: number, unit: number, margin: number) {

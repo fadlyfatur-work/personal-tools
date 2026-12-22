@@ -37,7 +37,7 @@ const stripHeight = canvas.height - 1600
 assert.ok(texts.some(([text]) => text === '09:02'))
 assert.ok(texts.some(([text]) => text === 'ID TEST-001'))
 assert.ok(texts.some(([text]) => text === 'Dicap oleh Timemark'))
-assert.ok(texts.some(([text]) => text === 'Waktu dan lokasi diisi pengguna'))
+assert.ok(!texts.some(([text]) => text.includes('diisi pengguna')), 'No user-filled disclaimer in the band')
 assert.ok(texts.every(([, x, y, max]) => Number.isFinite(x) && Number.isFinite(y) && max > 0))
 // The rotated side code is drawn at the origin of its own transform, so it is excluded here.
 assert.ok(texts.filter(([text]) => text !== 'TEST-001').every(([, , y]) => y > 0 && y <= canvas.height), 'Strip text stays inside the canvas')
