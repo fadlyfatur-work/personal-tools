@@ -15,6 +15,7 @@ export default function LocationInput({ value, onChange, disabled }: { value: st
   const deviceRequest = useRef(0)
   const deviceController = useRef<AbortController | null>(null)
   const listId = useId()
+  const dropdown = useRef<HTMLDivElement>(null)
   const normalized = normalizeQuery(query)
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function LocationInput({ value, onChange, disabled }: { value: st
         onChange(data.address); setDeviceMessage(`Lokasi diambil · akurasi ±${Math.round(accuracy)} m. Alamat dapat diganti.`)
       } catch (error) {
         if (version !== deviceRequest.current) return
-        setDeviceMessage(`${error instanceof Error && error.name !== 'AbortError' ? error.message : 'Alamat belum tersedia.'} Posisi perangkat ditemukan, tetapi alamat belum dapat diambil. Coba lagi atau ketik lokasi secara manual.`)
+        setDeviceMessage(`${error instanceof Error && error.name !== 'AbortError' ? error.message : 'Alamat belum tersedia.'} Coba lagi atau ketik lokasi secara manual.`)
       } finally { if (version === deviceRequest.current) setLocating(false) }
     }, error => {
       if (version !== deviceRequest.current) return
@@ -78,6 +79,13 @@ export default function LocationInput({ value, onChange, disabled }: { value: st
     return () => { clearTimeout(timer); controller.abort() }
   }, [normalized, query, open, disabled])
 
+  useEffect(() => {
+    if (!open) return
+    // The panel is the only scroll area, so bring the list or the highlighted option into view.
+    const target = active >= 0 ? document.getElementById(`${listId}-${active}`) : dropdown.current
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [open, active, results, listId])
+
   function choose(index: number) {
     cancelLocation()
     const selected = results[index]
@@ -94,7 +102,7 @@ export default function LocationInput({ value, onChange, disabled }: { value: st
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true); setActive(index => event.key === 'ArrowDown' ? Math.min(index + 1, results.length) : Math.max(index - 1, 0)) }
         if (event.key === 'Enter' && open && active >= 0) { event.preventDefault(); choose(active) }
       }} /></label>
-    {open && !disabled && <div className={styles.locationDropdown}>
+    {open && !disabled && <div ref={dropdown} className={styles.locationDropdown}>
       <p role="status">{status}</p>
       <ul id={listId} role="listbox" aria-label="Saran lokasi Indonesia">
         {results.map((address, index) => <li key={address} id={`${listId}-${index}`} role="option" aria-selected={active === index} onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}>{address}</li>)}
@@ -102,10 +110,10 @@ export default function LocationInput({ value, onChange, disabled }: { value: st
       </ul>
       <p className={styles.attribution}>Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></p>
     </div>}
-    <p id={`${listId}-hint`} className={styles.help}>Ketik alamat manual atau cari minimal 5 karakter. Maksimal 5 saran di Indonesia.</p>
+    <p id={`${listId}-hint`} className={styles.help}>Cari minimal 5 karakter, atau ketik alamat sendiri.</p>
     <button className={styles.deviceButton} disabled={disabled || locating} onClick={locate}>{locating ? 'Mengambil lokasi…' : 'Gunakan lokasi perangkat'}</button>
     {locating && <button className={styles.textButton} onClick={cancelLocation}>Batal</button>}
     {deviceMessage && <p className={styles.help} role="status">{deviceMessage}</p>}
-    <p className={styles.locationCredit}>Alamat perangkat: <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a> / <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>. Koordinat dikirim untuk mencari alamat.</p>
+    <p className={styles.locationCredit}>Koordinat dikirim ke Geoapify untuk dicarikan alamat.</p>
   </div>
 }

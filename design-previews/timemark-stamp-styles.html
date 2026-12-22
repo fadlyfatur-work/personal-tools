@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timemark - 3 gaya cap foto</title>
+<style>
+  :root{--ink:#191b20;--muted:#555960;--line:#cececa;--bg:#f2f1ee;--card:#fafaf8;--accent:#245fc6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif;padding:32px 24px 56px}
+  h1{font-size:26px;letter-spacing:-.03em;margin:0 0 6px}
+  .lead{color:var(--muted);margin:0 0 28px;max-width:70ch}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:24px;max-width:1240px;align-items:start}
+  .card{background:var(--card);border:1px solid var(--line);padding:18px}
+  .card h2{font-size:17px;margin:0 0 2px}
+  .tag{font-size:12px;color:var(--muted);margin:0 0 14px}
+  .note{font-size:13px;color:var(--muted);margin:14px 0 0}
+  .note b{color:var(--ink)}
+  .warn{margin:0 0 20px;padding:12px 14px;border:1px solid var(--line);border-left:4px solid #b5651d;background:#fff;max-width:78ch;font-size:14px}
+
+  /* Foto contoh: pemandangan jalan dari gradien CSS, bukan foto asli. */
+  .frame{position:relative;width:100%;overflow:hidden;background:#20262b}
+  .photo{position:relative;aspect-ratio:3/4;overflow:hidden;
+    background:
+      radial-gradient(circle at 78% 22%,#ffe9a8 0 5%,transparent 5.5%),
+      linear-gradient(#7fa6c9 0,#cfe0e8 52%,#8a8f86 52%,#5b5f5a 100%)}
+  .photo::before{content:"";position:absolute;left:0;right:0;bottom:30%;height:30%;
+    background:
+      linear-gradient(90deg,#43505a 0 14%,#58656e 14% 30%,#3a454d 30% 41%,#6a757c 41% 63%,#48555e 63% 78%,#5c686f 78% 100%);
+    clip-path:polygon(0 38%,14% 38%,14% 12%,30% 12%,30% 46%,41% 46%,41% 0,63% 0,63% 30%,78% 30%,78% 52%,100% 52%,100% 100%,0 100%)}
+  .photo::after{content:"";position:absolute;left:0;right:0;bottom:0;height:30%;
+    background:linear-gradient(#5b5f5a,#4a4d49);
+    border-top:3px solid #7a7d76}
+  .lane{position:absolute;left:50%;bottom:3%;width:6px;height:22%;transform:translateX(-50%);
+    background:repeating-linear-gradient(#e8e4d2 0 14px,transparent 14px 28px);z-index:1}
+
+  /* Gaya 1: Panel Lapangan */
+  .s1{position:absolute;left:4.5%;bottom:4%;width:84%;font-family:Arial,Helvetica,sans-serif;z-index:2}
+  .s1 .clock{display:inline-flex;align-items:center;gap:12px;background:rgba(15,24,28,.95);border-radius:5px;padding:5px 12px 6px}
+  .s1 .clock span{font:400 31px/1 "Arial Narrow",Arial;color:#dceacb;letter-spacing:.5px}
+  .pin{width:15px;height:20px;background:#13bb68;border-radius:50% 50% 50% 50%/45% 45% 55% 55%;position:relative}
+  .pin::after{content:"";position:absolute;left:4.5px;top:5px;width:6px;height:6px;border-radius:50%;background:#152126}
+  .s1 .lines{border-left:4px solid #ffc800;margin-top:8px;padding-left:10px;color:#fff;text-shadow:0 1px 3px #000;font-size:13px;line-height:1.55}
+  .s1 .lines small{display:block;font-size:11px;opacity:.92}
+
+  /* Gaya 2: Strip Bukti */
+  .s2{background:#15191d;color:#f2f1ee;padding:11px 14px 12px;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;align-items:center}
+  .s2 .t{font:400 28px/1 "Arial Narrow",Arial;color:#dceacb;grid-row:span 2;white-space:nowrap}
+  .s2 .d{font-size:12px;display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+  .s2 .d em{font-style:normal;color:#ffc800;font-weight:700;letter-spacing:.04em;font-size:11px}
+  .s2 .a{font-size:11.5px;color:#c9cdd0;line-height:1.35}
+  .s2 .src{grid-column:1/-1;border-top:1px solid #343a40;margin-top:6px;padding-top:5px;font-size:10.5px;color:#9aa1a6;display:flex;justify-content:space-between}
+
+  /* Gaya 3: Segel Kode */
+  .s3{position:absolute;left:4.5%;right:4.5%;bottom:4%;z-index:2;background:rgba(15,24,28,.94);color:#fff;border:1px solid #ffffff55;border-radius:5px;padding:7px;display:flex;gap:9px;align-items:center}
+  .qr{width:58px;height:58px;background:#fff;padding:3px;flex:none}
+  .qr svg{display:block;width:100%;height:100%}
+  .s3 .txt{font-size:10.5px;line-height:1.4}
+  .s3 .txt b{display:block;font:400 22px/1 "Arial Narrow",Arial;color:#dceacb;letter-spacing:.5px;margin-bottom:2px}
+  .s3 .txt .code{font-family:"Courier New",monospace;color:#ffc800;font-size:11px;letter-spacing:.04em}
+  .s3 .txt .chk{color:#9aa1a6;font-size:9.5px;margin-top:2px}
+  .s3 .txt .chk u{color:#cfd5d9}
+  .s3-locline{position:absolute;left:4.5%;bottom:4%;z-index:2;color:#fff;text-shadow:0 1px 3px #000;font-size:11.5px;max-width:42%;line-height:1.35}
+  .s3-locline small{display:block;opacity:.9;font-size:10.5px}
+
+  .pick{margin-top:30px;max-width:78ch;font-size:14px}
+  .pick b{color:var(--accent)}
+</style>
+</head>
+<body>
+  <h1>Tiga gaya cap foto Timemark</h1>
+  <p class="lead">Pratinjau tampilan di foto ukuran potret. Gambar latar hanyalah gradien CSS sebagai pengganti foto, dan semua teks, ID, serta QR hanyalah contoh.</p>
+  <p class="warn"><b>Soal kata "Terverifikasi":</b> waktu dan lokasi di Timemark diisi pengguna, jadi gaya 1 dan 2 sengaja tidak memakai kata itu. Hanya gaya 3 yang boleh, dan hanya jika halaman cek di server benar-benar ada.</p>
+
+  <div class="grid">
+
+    <section class="card">
+      <h2>1. Panel Lapangan</h2>
+      <p class="tag">Perubahan terkecil dari tampilan sekarang</p>
+      <div class="frame">
+        <div class="photo"><i class="lane"></i>
+          <div class="s1">
+            <div class="clock"><span>09:15</span><i class="pin"></i></div>
+            <div class="lines">
+              Sel, 22 Des 2026
+              <small>Jalan Jenderal Sudirman, Tanah Abang, Jakarta Pusat 10220</small>
+              <small>ID 8A3F9C &middot; Dicap di perangkat</small>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note"><b>Cocok:</b> laporan lapangan dan dinas. <b>Kurang:</b> teks tetap menutup sebagian foto dan sulit dibaca di latar terang.</p>
+    </section>
+
+    <section class="card">
+      <h2>2. Strip Bukti</h2>
+      <p class="tag">Saran bawaan &middot; pita solid di bawah foto</p>
+      <div class="frame">
+        <div class="photo"><i class="lane"></i></div>
+        <div class="s2">
+          <div class="t">09:15</div>
+          <div class="d"><span>Sel, 22 Des 2026</span><em>ID 8A3F9C</em></div>
+          <div class="a">Jalan Jenderal Sudirman, Tanah Abang, Jakarta Pusat 10220</div>
+          <div class="src"><span>Dicap oleh Timemark</span><span>Waktu dan lokasi diisi pengguna</span></div>
+        </div>
+      </div>
+      <p class="note"><b>Cocok:</b> semua jenis foto. Pita menambah tinggi gambar, jadi objek tidak tertutup dan teks selalu terbaca. <b>Kurang:</b> ukuran foto hasil lebih tinggi sekitar 16%.</p>
+    </section>
+
+    <section class="card">
+      <h2>3. Segel Kode</h2>
+      <p class="tag">Satu-satunya yang bisa disebut "Terverifikasi"</p>
+      <div class="frame">
+        <div class="photo"><i class="lane"></i>
+          <div class="s3">
+            <div class="qr"><svg viewBox="0 0 21 21" shape-rendering="crispEdges" id="qr"></svg></div>
+            <div class="txt">
+              <b>09:15</b>
+              22 Des 2026 &middot; Jakarta Pusat
+              <div class="code">8A3F-91C2</div>
+              <div class="chk">Cek: <u>timemark/cek/8A3F91C2</u></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note"><b>Cocok:</b> foto yang perlu dibuktikan ke pihak lain. <b>Syarat:</b> hash foto+waktu+alamat didaftarkan ke server, dan halaman cek menampilkan waktu server. Ini butuh tabel Supabase, satu API, dan satu halaman.</p>
+    </section>
+
+  </div>
+
+  <p class="pick"><b>Saranku:</b> jadikan gaya 2 bawaan sekarang. Tambahkan gaya 3 sebagai pilihan setelah halaman cek jadi.</p>
+
+<script>
+  // QR tiruan: pola acak tetap + tiga penanda sudut. Bukan QR yang bisa dipindai.
+  (function(){
+    var svg=document.getElementById('qr'),n=21,seed=8391,out='';
+    function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}
+    function finder(x,y){return '<rect x="'+x+'" y="'+y+'" width="7" height="7" fill="#111"/><rect x="'+(x+1)+'" y="'+(y+1)+'" width="5" height="5" fill="#fff"/><rect x="'+(x+2)+'" y="'+(y+2)+'" width="3" height="3" fill="#111"/>'}
+    function inFinder(x,y){return (x<8&&y<8)||(x>n-9&&y<8)||(x<8&&y>n-9)}
+    for(var y=0;y<n;y++)for(var x=0;x<n;x++){if(!inFinder(x,y)&&rnd()>.52)out+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#111"/>'}
+    svg.innerHTML=out+finder(0,0)+finder(n-7,0)+finder(0,n-7);
+  })();
+</script>
+</body>
+</html>

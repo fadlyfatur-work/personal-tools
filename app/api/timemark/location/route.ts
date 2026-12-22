@@ -18,7 +18,10 @@ export async function POST(request: Request) {
     if (location?.country_code !== 'id' || typeof location.formatted !== 'string' || !location.formatted.trim()) {
       return Response.json({ error: 'Alamat Indonesia tidak ditemukan untuk koordinat ini.' }, { status: 404 })
     }
-    return Response.json({ address: location.formatted.slice(0, 400) }, { headers: { 'Cache-Control': 'private, no-store' } })
+    // The nearest place may be a shop or office. Its name would claim the photo was taken inside it, so keep only the address.
+    const namedPlace = location.name && location.name !== location.street && location.address_line1 === location.name && typeof location.address_line2 === 'string' && location.address_line2.trim()
+    const address = namedPlace ? location.address_line2 : location.formatted
+    return Response.json({ address: address.slice(0, 400) }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     const message = error instanceof Error && error.name === 'TimeoutError' ? 'Koneksi ke Geoapify kehabisan waktu.' : 'Server tidak dapat menghubungi Geoapify.'
     return Response.json({ error: message }, { status: 502 })
